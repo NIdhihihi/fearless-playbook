@@ -1,0 +1,19 @@
+﻿# Python & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment variables
+.env
+
+# Licensed GRID data & local databases (NEVER COMMIT)
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+.cache/
+cache/
+data/
+stl-hackathon-2026-grid-starter/
