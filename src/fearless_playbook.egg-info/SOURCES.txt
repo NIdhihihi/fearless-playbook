@@ -1,0 +1,13 @@
+LICENSE
+README.md
+pyproject.toml
+src/fearless_playbook/__init__.py
+src/fearless_playbook/checks.py
+src/fearless_playbook/config.py
+src/fearless_playbook/extract.py
+src/fearless_playbook.egg-info/PKG-INFO
+src/fearless_playbook.egg-info/SOURCES.txt
+src/fearless_playbook.egg-info/dependency_links.txt
+src/fearless_playbook.egg-info/requires.txt
+src/fearless_playbook.egg-info/top_level.txt
+tests/test_extract.py

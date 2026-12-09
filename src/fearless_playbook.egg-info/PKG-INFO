@@ -1,0 +1,12 @@
+Metadata-Version: 2.4
+Name: fearless-playbook
+Version: 0.1.0
+Summary: Opponent playbook for LoL coaches: draft tendencies, macro fingerprint, and the bridge between them.
+Requires-Python: >=3.10
+License-File: LICENSE
+Requires-Dist: zstandard>=0.22
+Requires-Dist: duckdb>=1.0
+Requires-Dist: pandas>=2.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Dynamic: license-file
