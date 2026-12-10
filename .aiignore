@@ -1,0 +1,11 @@
+# Keep AI agents away from licensed GRID data and derived data.
+stl-hackathon-2026-grid-starter/
+data/
+cache/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.sqlite3
+*.duckdb
+.env

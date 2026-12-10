@@ -39,19 +39,23 @@ GRID feeds (.jsonl.zst, local)
 | `drafts` | Ordered pick and ban actions with team and champion |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
 
-## Data findings so far (from the extractor and tests)
+## Data findings (full run: 728 series, 1,698 games)
 
-- Draft actions carry a sequence number and arrive in a six bans, six picks, four bans,
-  four picks pattern in the sampled games.
-- Events carry the game clock inside the series state; an event belongs to the game
-  with the highest game sequence number at that moment.
-- Some feeds emit only typed drake events, others only a generic dragon event, others
-  both for one kill. The extractor merges them into one `dragon` kind, keeping the type.
-- Game length comes from the final clock value on the game-ended event.
-- Player roles are not labeled. Roster order is being checked as a role order
-  (jungle objectives concentrate in one slot in the sample).
+| Check | Result | Consequence |
+|---|---|---|
+| Draft order | 97.0% of 1,739 drafted games follow 6 bans, 6 picks, 4 bans, 4 picks; the rest are partial | Keep games with all 10 picks; drop aborted drafts |
+| Draft rows vs games | 1,739 drafted games vs 1,698 game rows | Drop orphan draft and event rows from invalid sessions |
+| Fearless variant | 0% own-pick and 0% opponent-pick repeats in all 20 events | Hard Fearless: a pick by either team locks that champion for the rest of the series |
+| Roles | Roster slot 1 takes 57% of jungle objectives; other slots 4% to 14% | Slot 1 is probably the jungler; verify per game before use |
+| Game length | 1,697 games, min 1,312 s, median 1,919 s, max 3,556 s | Final game clock is usable for game length |
+| Net worth | Sampled for 72.6% (minute 10) and 79.0% (minute 15) of team-games, one player at a time | Gold gap dropped from the MVP |
+| Teams | 53 teams, 38 with at least 30 games; Cloud9 Kia has 142 games in 53 series | Show all teams, grey out thin ones |
+| Bridge samples | Champions with n >= 8 on both sides: 40 (Cloud9 Kia), 31 (T1), 30 (G2); with n >= 15: 14, 5, 4 | Single-champion splits cannot carry the bridge |
 
-These are verified on a small sample and are re-checked on the full data by `checks.py`.
+Other facts: events carry the game clock inside the series state and belong to the game
+with the highest game sequence number at that moment. Some feeds emit only typed drake
+events, others only a generic dragon event, others both; the extractor merges them into
+one `dragon` kind and keeps the type.
 
 ## Metric definitions (planned)
 
@@ -68,17 +72,30 @@ Phase 1 bans are the first six ban actions of a game; phase 2 bans are the last 
 | First drake, herald, tower, grub, Baron | Median game-clock second of the team's first such kill, and how often they take it first | 8 |
 | Objective priority | Share of early objectives taken before the opponent | 8 |
 | Game length | Median seconds at game end | 8 |
-| Early gold gap | Team net worth minus opponent at a fixed minute (coverage is partial; verify first) | verify |
+| Early lead at 15:00 | Team kills, towers and objectives minus the opponent's, counted up to 15:00 of game time | 8 |
 
 ## The bridge (planned)
 
 Question: when the draft condition changes, how does the way the team plays change?
 
-- **Conditions:** champion X present or absent; usual first pick available or locked by
-  Fearless; Game 1 versus Game 2 and later; Blue versus Red side.
-- **Outcomes:** first-drake rate, median first-drake time, first-tower time, game length, win rate.
-- **Method:** outcome with and without the condition, the difference, and an interval
-  (Wilson for rates, bootstrap for medians), next to the same difference for the league.
+**Primary condition: Fearless denial.** For each game, take the team's usual top picks
+(the ten most picked champions across its games in the selected window) and count how many are
+already locked by earlier games of the series. Compare early-game outcomes across denial
+levels (none, one or two, three or more). Every series of two or more games contributes,
+so the samples are real, and it is the one insight specific to Fearless.
+
+**Secondary conditions:** Game 1 versus Game 2 and later; Blue versus Red side.
+
+**Champion-level cards (exploratory):** only for a team's top picks, always labelled
+exploratory. With 30 or more champions and several outcomes, some differences appear by
+chance, so results are ranked by effect size and shown with a note on multiple
+comparisons; they are never labelled Strong on their own.
+
+**Outcomes:** first-drake rate, median first-drake time, first-tower time, kills and
+towers lead at 15:00, game length, win rate.
+
+**Method:** outcome with and without the condition, the difference, and an interval
+(Wilson for rates, bootstrap for medians), next to the same difference for the league.
 
 | Label | Rule |
 |---|---|
@@ -86,11 +103,8 @@ Question: when the draft condition changes, how does the way the team plays chan
 | Suggestive | At least 8 games on each side, interval includes zero |
 | Not enough data | Fewer than 8 games on either side; greyed, never shown as an insight |
 
-If single-champion splits are too thin, the bridge uses Game 1 versus Game 2 and later,
-or side, and pools champions by role or archetype.
-
-The tool reports associations, not causes. Opponent strength, patch and side can confound
-a difference, so each card states `n`, the interval and the league baseline.
+The tool reports associations, not causes. Opponent strength, patch and side can
+confound a difference, so each card states `n`, the interval and the league baseline.
 
 ## Licensing guardrails
 

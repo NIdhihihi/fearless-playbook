@@ -12,9 +12,12 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 - [x] Extractor (draft, objectives, kills, clock, game length) with tests
 - [x] Week-1 data checks written
 - [ ] Learn the LoL basics and write a one-page cheat sheet
-- [ ] Full extract on the local data
-- [ ] Run the seven data checks and record the answers in `ARCHITECTURE.md`
-- [ ] Run the bridge sample-size check on Cloud9 Kia plus 2 teams and choose bridge conditions
+- [x] Full extract on the local data
+- [x] Run the seven data checks and record the answers in `ARCHITECTURE.md`
+- [x] Run the bridge sample-size check on Cloud9 Kia plus 2 teams and choose bridge conditions (Fearless denial is the primary condition)
+- [ ] Add Junie guidelines (`.junie/AGENTS.md`) and `.aiignore`
+- [ ] Data cleaning: valid sessions only, complete drafts only, no orphan rows
+- [ ] Per-game role check and a `roles` table
 - [ ] Ban and pick rates for 2 or 3 teams, sanity-checked against real games
 
 ## Week 2 (Dec 15 to 21): draft layer. Gate: draft screens on real aggregates

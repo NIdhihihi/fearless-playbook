@@ -1,0 +1,51 @@
+# Agent guidelines: Fearless Playbook
+
+Python project that turns official GRID League of Legends match data into a coach-facing
+opponent playbook (draft tendencies, macro fingerprint, and the bridge between them).
+Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` before large changes.
+
+## Commands
+
+- Install: `pip install -e ".[dev]"`
+- Tests: `pytest` (must pass before any change is considered done)
+- Build local cache: `python -m fearless_playbook.extract` (add `--limit 5` for a smoke test)
+- Data checks: `python -m fearless_playbook.checks --teams "Cloud9 Kia" "T1" "G2 Esports"`
+- Data safety: `bash scripts/check_no_data.sh` (must print OK before every commit)
+
+## Layout
+
+- `src/fearless_playbook/`: `config.py` (paths from env), `extract.py` (feeds to DuckDB cache),
+  `checks.py` (data checks). Planned: `metrics/`, `snapshot.py`, `app/` (Streamlit).
+- `tests/`: pytest; use the invented feed in `tests/synth.py`.
+- `scripts/`: data-safety scripts. `cache/` and the data clone are local only.
+
+## Hard rules: data
+
+- Never read, print in bulk, copy, commit or upload GRID data or the `cache/` folder.
+  Do not open files in the data clone or the cache directly; work through the project code.
+- Never write data into the repo. Allowed committed outputs: code, tests, docs, and
+  aggregate snapshots as `.json` or `.csv` only (counts, rates, medians, intervals, sample sizes).
+- Never add `.parquet`, `.duckdb`, `.sqlite`, `.jsonl` or `.zst` files to the repo.
+- Tests use invented data only. Never put real match data in fixtures.
+- When showing results in chat, show aggregates or a few rows, never raw event streams.
+
+## Hard rules: product and statistics
+
+- Every statistic carries its sample size `n`. Below 8 games it is greyed out, not an insight.
+- Report associations, not causes. No black-box models, no chatbot, no free-text AI output in the app.
+- Metric definitions live in `ARCHITECTURE.md`. Do not change a definition, threshold or
+  label rule without asking; if code and doc disagree, stop and ask.
+- Ask before adding a dependency.
+
+## Code style
+
+- Python 3.10+, type hints on public functions, small pure functions for metrics.
+- Keep functions short and readable; the owner must be able to explain every line.
+- Add or update tests with every behaviour change. Prefer plain pandas and DuckDB SQL.
+- Do not refactor unrelated code in the same change.
+
+## Working style
+
+- Plan first, then change. Keep each task small enough to review as one diff.
+- After changes, run `pytest` and `bash scripts/check_no_data.sh` and report the results.
+- Summarise what changed and what you were unsure about at the end.
