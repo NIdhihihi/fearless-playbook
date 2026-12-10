@@ -11,3 +11,5 @@
 - Step 3 complete: cleaned cache to 1,697 valid games, 16,970 starter roster rows, and 98.9% standard draft match rate with zero orphans.
 
 - Step 4a complete: added position-based draft phase column (1 vs 2) handling missed bans, updated ARCHITECTURE.md, and added unit tests.
+
+- Step 4b complete: added player champion extraction (99.9% coverage), built roles table (16,970 rows), and verified via Check 8 that slots 0..4 cleanly map to Top, Jungle, Mid, Bot, and Support.

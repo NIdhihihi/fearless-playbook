@@ -26,6 +26,10 @@ def _draft(t: str, seq: int, kind: str, team: str, champ: str) -> dict:
          "draftable": {"name": champ}}]}]}}
 
 
+def _player(player: str, champion: str) -> dict:
+    return {"id": player, "character": {"name": champion}}
+
+
 def write_feed(path: Path) -> None:
     envs = [
         {"sequenceNumber": 1, "events": [
@@ -41,7 +45,9 @@ def write_feed(path: Path) -> None:
         {"sequenceNumber": 4, "events": [
             {"type": "series-ended-game", "seriesState": {"games": [
                 {"id": GAME, "sequenceNumber": 1, "finished": True,
-                 "clock": {"currentSeconds": 1886}}]}}]},
+                 "clock": {"currentSeconds": 1886},
+                 "teams": [{"id": "T1", "players": [_player("p1", "Vi"), _player("p3", "Azir")]},
+                           {"id": "T2", "players": [_player("p2", "Ornn"), {"id": "p9"}]}]}]}}]},
         # a duplicated draft action must not double count
         {"sequenceNumber": 5, "events": [
             _draft("team-banned-character", 1, "ban", "T1", "Tristana")]},

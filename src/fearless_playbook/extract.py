@@ -44,6 +44,12 @@ EVENT_KINDS = {
 }
 DRAFT_TYPES = {"team-picked-character", "team-banned-character"}
 
+# Roster slot -> role label. Only the jungle slot is verified (see verify_jungle).
+ROLE_BY_SLOT = {0: "top", 1: "jungle", 2: "mid", 3: "bot", 4: "support"}
+JUNGLE_SLOT = 1
+EARLY_SECONDS = 600
+GAME_TEAM = ["game_id", "team_id"]
+
 
 def iter_envelopes(path: Path) -> Iterator[dict]:
     """Yield one envelope per line without loading the whole file."""
@@ -64,11 +70,25 @@ def current_game(series_state: dict | None) -> tuple[str | None, int | None]:
     return g.get("id"), clock
 
 
-def parse_feed(path: Path, series_id: str) -> tuple[list[dict], list[dict], dict[str, int]]:
-    """Return (draft rows, event rows, {game_id: length_seconds}) for one series file."""
+def player_champions(series_state: dict | None) -> dict[str, dict[str, str]]:
+    """{game_id: {player_id: champion}} from games[].teams[].players[].character.name."""
+    out: dict[str, dict[str, str]] = {}
+    for g in (series_state or {}).get("games") or []:
+        for team in g.get("teams") or []:
+            for p in team.get("players") or []:
+                name = (p.get("character") or {}).get("name")
+                if p.get("id") is not None and name:
+                    out.setdefault(g["id"], {})[str(p["id"])] = name
+    return out
+
+
+def parse_feed(path: Path, series_id: str
+               ) -> tuple[list[dict], list[dict], dict[str, int], dict[str, dict[str, str]]]:
+    """Return (draft rows, event rows, {game_id: length_seconds}, {game_id: {player_id: champion}})."""
     drafts: dict[tuple, dict] = {}
     events: dict[tuple, dict] = {}
     lengths: dict[str, int] = {}
+    champions: dict[str, dict[str, str]] = {}
 
     for env in iter_envelopes(path):
         env_seq = env.get("sequenceNumber")
@@ -127,8 +147,10 @@ def parse_feed(path: Path, series_id: str) -> tuple[list[dict], list[dict], dict
                     clock = (g.get("clock") or {}).get("currentSeconds")
                     if g.get("finished") and clock is not None:
                         lengths[g["id"]] = max(int(clock), lengths.get(g["id"], 0))
+                for gid, players in player_champions(e.get("seriesState")).items():
+                    champions.setdefault(gid, {}).update(players)
 
-    return list(drafts.values()), list(events.values()), lengths
+    return list(drafts.values()), list(events.values()), lengths, champions
 
 
 def load_meta(root: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -171,6 +193,60 @@ def add_phase(drafts: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def scuttler_counts(rosters: pd.DataFrame, events: pd.DataFrame) -> pd.DataFrame:
+    """Roster rows with `scuttlers`: scuttler kills before EARLY_SECONDS (0 when none).
+
+    Events are counted per (game_id, player_id) first, then joined, so a repeated
+    roster row cannot multiply the count. The roster's team_id is used, not the event's.
+    """
+    out = rosters.copy()
+    if events.empty:
+        out["scuttlers"] = 0
+        return out
+    early = events[(events["kind"] == "scuttler") & (events["clock_s"] < EARLY_SECONDS)]
+    counts = early.groupby(["game_id", "player_id"]).size().rename("scuttlers").reset_index()
+    out = out.merge(counts, on=["game_id", "player_id"], how="left")
+    out["scuttlers"] = out["scuttlers"].fillna(0).astype(int)
+    return out
+
+
+def verify_jungle(counts: pd.DataFrame) -> pd.Series:
+    """jungle_verified per (game_id, team_id) from the output of scuttler_counts.
+
+    True when slot 1 has the unique highest count, False when another slot does.
+    <NA> when all counts are 0, the top count is tied, or the team has fewer than 5 players.
+    """
+    team = counts.groupby(GAME_TEAM)
+    top = team["scuttlers"].transform("max")
+    leaders = counts[(counts["scuttlers"] == top) & (top > 0)]
+    leaders = leaders[leaders.groupby(GAME_TEAM)["slot"].transform("size") == 1]
+    size = team.size()
+    verdict = (leaders.set_index(GAME_TEAM)["slot"] == JUNGLE_SLOT).reindex(size.index)
+    return verdict.astype("boolean").mask(size != 5, pd.NA)
+
+
+def champions_frame(champions: dict[str, dict[str, str]]) -> pd.DataFrame:
+    """Flatten {game_id: {player_id: champion}} to columns game_id, player_id, champion."""
+    rows = [(g, p, c) for g, players in champions.items() for p, c in players.items()]
+    return pd.DataFrame(rows, columns=["game_id", "player_id", "champion"])
+
+
+def build_roles(rosters: pd.DataFrame, events: pd.DataFrame,
+                champions: dict[str, dict[str, str]] | None = None) -> pd.DataFrame:
+    """The roles table: one row per roster player with role_by_slot, jungle_verified, champion.
+
+    jungle_verified is a game-team value repeated on the team's rows. champion is the
+    player's champion in that game (null when the feed does not carry it).
+    """
+    counts = scuttler_counts(rosters, events)
+    verified = verify_jungle(counts).rename("jungle_verified").reset_index()
+    roles = counts[GAME_TEAM + ["player_id", "slot"]].copy()
+    roles["role_by_slot"] = roles["slot"].map(ROLE_BY_SLOT)
+    roles = roles.merge(verified, on=GAME_TEAM, how="left")
+    picked = champions_frame(champions or {}).drop_duplicates(["game_id", "player_id"])
+    return roles.merge(picked, on=["game_id", "player_id"], how="left")
+
+
 def clean_games(games: pd.DataFrame, drafts: pd.DataFrame,
                 skipped_series: set[str] = frozenset()) -> tuple[pd.DataFrame, dict[str, int]]:
     """Keep valid sessions with exactly 10 picks; add ban_count. Each dropped game is counted once.
@@ -210,12 +286,13 @@ def clean_rosters(rosters: pd.DataFrame, game_ids: set[str]) -> tuple[pd.DataFra
     return rosters[starters].reset_index(drop=True), dropped
 
 
-def parse_series(root: Path, todo: pd.DataFrame) -> tuple[list[dict], list[dict], dict[str, int], set[str]]:
-    """Parse every series file in todo; return drafts, events, lengths and the skipped series ids."""
-    drafts, events, lengths, skipped = [], [], {}, set()
+def parse_series(root: Path, todo: pd.DataFrame
+                 ) -> tuple[list[dict], list[dict], dict[str, int], dict[str, dict[str, str]], set[str]]:
+    """Parse every series file in todo; return drafts, events, lengths, champions, skipped ids."""
+    drafts, events, lengths, champions, skipped = [], [], {}, {}, set()
     for i, row in enumerate(todo.itertuples(index=False), 1):
         try:
-            d, ev, ln = parse_feed(root / row.file, str(row.series_id))
+            d, ev, ln, ch = parse_feed(root / row.file, str(row.series_id))
         except Exception as exc:  # keep going; reported at the end
             print(f"  ! skipped {row.series_id}: {exc}")
             skipped.add(str(row.series_id))
@@ -223,9 +300,10 @@ def parse_series(root: Path, todo: pd.DataFrame) -> tuple[list[dict], list[dict]
         drafts += d
         events += ev
         lengths.update(ln)
+        champions.update(ch)
         if i % 25 == 0 or i == len(todo):
             print(f"  {i}/{len(todo)} series parsed")
-    return drafts, events, lengths, skipped
+    return drafts, events, lengths, champions, skipped
 
 
 def write_cache(out: Path, tables: dict[str, pd.DataFrame]) -> None:
@@ -263,14 +341,16 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
         todo = todo.head(limit)
     todo_ids = set(todo["series_id"])
 
-    drafts, events, lengths, skipped = parse_series(root, todo)
+    drafts, events, lengths, champions, skipped = parse_series(root, todo)
     drafts, events = pd.DataFrame(drafts), pd.DataFrame(events)
     games, games_dropped = clean_games(games[games["series_id"].isin(todo_ids)], drafts, skipped)
     games["length_s"] = games["game_id"].map(lengths)
     kept_ids = set(games["game_id"])
     rosters, rosters_dropped = clean_rosters(rosters[rosters["series_id"].isin(todo_ids)], kept_ids)
+    events = keep_games(events, kept_ids)
     tables = {"games": games, "rosters": rosters, "series": series[series["series_id"].isin(todo_ids)],
-              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": keep_games(events, kept_ids)}
+              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": events,
+              "roles": build_roles(rosters, events, champions)}
 
     out = out or cache_path()
     write_cache(out, tables)

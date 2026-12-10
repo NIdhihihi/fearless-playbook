@@ -1,7 +1,8 @@
 import pandas as pd
 
-from fearless_playbook.extract import (add_phase, clean_games, clean_rosters, current_game,
-                                       draft_counts, format_report, keep_games, parse_feed)
+from fearless_playbook.extract import (add_phase, build_roles, clean_games, clean_rosters,
+                                       current_game, draft_counts, format_report, keep_games,
+                                       parse_feed)
 from synth import GAME, write_feed
 
 
@@ -16,7 +17,7 @@ def test_current_game_picks_highest_sequence():
 def test_parse_feed(tmp_path):
     f = tmp_path / "feed.jsonl.zst"
     write_feed(f)
-    drafts, events, lengths = parse_feed(f, "S1")
+    drafts, events, lengths, champions = parse_feed(f, "S1")
 
     assert len(drafts) == 2  # duplicate ban collapsed
     assert {d["champion"] for d in drafts} == {"Tristana", "Yone"}
@@ -29,6 +30,8 @@ def test_parse_feed(tmp_path):
     kinds = sorted(e["kind"] for e in events)
     assert kinds == ["dragon", "kill", "tower"]
     assert lengths == {GAME: 1886}
+    # p9 has no character, so it is left out
+    assert champions == {GAME: {"p1": "Vi", "p3": "Azir", "p2": "Ornn"}}
 
 
 def _draft_rows(game_id: str, picks: int, bans: int) -> list[dict]:
@@ -147,3 +150,88 @@ def test_add_phase_games_are_independent_and_order_and_index_are_kept():
 def test_add_phase_empty_frame():
     out = add_phase(pd.DataFrame(columns=["game_id", "seq", "kind"]))
     assert out.empty and "phase" in out.columns
+
+
+def _team(game_id: str, team_id: str = "T1", players: int = 5) -> pd.DataFrame:
+    """Invented roster of one game-team; player ids are <game>-<slot>."""
+    return pd.DataFrame({"game_id": game_id, "team_id": team_id, "slot": range(players),
+                         "player_id": [f"{game_id}-{s}" for s in range(players)]})
+
+
+def _scuttlers(game_id: str, *kills: tuple[int, int]) -> pd.DataFrame:
+    """Invented scuttler events: one (slot, clock_s) tuple per kill."""
+    return pd.DataFrame({"game_id": game_id, "kind": "scuttler", "clock_s": [c for _, c in kills],
+                         "player_id": [f"{game_id}-{s}" for s, _ in kills]})
+
+
+def _verdict(rosters: pd.DataFrame, events: pd.DataFrame, game_id: str = "g", team_id: str = "T1"):
+    """jungle_verified of one game-team as True, False or None."""
+    roles = build_roles(rosters, events)
+    value = roles[(roles["game_id"] == game_id) & (roles["team_id"] == team_id)]["jungle_verified"].iloc[0]
+    return None if pd.isna(value) else bool(value)
+
+
+def test_jungle_verified_true_when_slot_1_has_unique_top():
+    events = _scuttlers("g", (1, 200), (1, 400), (2, 300))
+    assert _verdict(_team("g"), events) is True
+
+
+def test_jungle_verified_false_when_another_slot_has_unique_top():
+    events = _scuttlers("g", (2, 200), (2, 400), (1, 300))
+    assert _verdict(_team("g"), events) is False
+
+
+def test_jungle_verified_null_without_scuttler_events():
+    other = pd.DataFrame({"game_id": ["g"], "kind": ["kill"], "clock_s": [100], "player_id": ["g-1"]})
+    assert _verdict(_team("g"), other) is None
+    assert _verdict(_team("g"), pd.DataFrame()) is None
+
+
+def test_jungle_verified_null_when_top_is_tied():
+    assert _verdict(_team("g"), _scuttlers("g", (1, 200), (2, 300))) is None  # jungle ties mid
+
+
+def test_jungle_verified_null_when_tie_is_between_non_jungle_slots():
+    events = _scuttlers("g", (0, 100), (0, 200), (3, 300), (3, 400), (1, 500))
+    assert _verdict(_team("g"), events) is None
+
+
+def test_jungle_verified_window_counts_599_but_not_600():
+    assert _verdict(_team("g"), _scuttlers("g", (1, 599))) is True
+    assert _verdict(_team("g"), _scuttlers("g", (1, 600))) is None  # outside the window: no events
+    assert _verdict(_team("g"), _scuttlers("g", (2, 600), (1, 599))) is True
+
+
+def test_jungle_verified_null_for_incomplete_team():
+    assert _verdict(_team("g", players=4), _scuttlers("g", (1, 100))) is None
+    no_slot_1 = _team("g")[lambda d: d["slot"] != 1]
+    assert _verdict(no_slot_1, _scuttlers("g", (2, 100))) is None
+
+
+def test_build_roles_mixed_game_teams_are_independent():
+    other_team = _team("a", "T2").assign(player_id=lambda d: "t2-" + d["player_id"])
+    rosters = pd.concat([_team("a"), _team("b"), _team("c"), other_team], ignore_index=True)
+    events = pd.concat([_scuttlers("a", (1, 100)), _scuttlers("b", (4, 100))], ignore_index=True)
+    roles = build_roles(rosters, events)
+    assert _verdict(rosters, events, "a") is True
+    assert _verdict(rosters, events, "b") is False
+    assert _verdict(rosters, events, "c") is None
+    assert _verdict(rosters, events, "a", "T2") is None  # other team of the same game has no kills
+    assert len(roles) == 20 and roles["jungle_verified"].dtype == "boolean"
+    first_team = roles[(roles["game_id"] == "a") & (roles["team_id"] == "T1")]
+    assert first_team["jungle_verified"].tolist() == [True] * 5  # repeated on all 5 rows
+    assert first_team["role_by_slot"].tolist() == ["top", "jungle", "mid", "bot", "support"]
+
+
+def test_build_roles_empty_inputs():
+    roles = build_roles(_team("g"), pd.DataFrame())
+    assert len(roles) == 5 and roles["jungle_verified"].isna().all()
+    assert roles["champion"].isna().all()  # no champion mapping given
+
+
+def test_build_roles_adds_player_champion():
+    champions = {"g": {"g-0": "Ornn", "g-1": "Vi"}, "other": {"g-2": "Azir"}}
+    roles = build_roles(_team("g"), pd.DataFrame(), champions)
+    assert len(roles) == 5  # one row per roster player
+    assert roles["champion"].tolist()[:2] == ["Ornn", "Vi"]
+    assert roles["champion"].isna().tolist() == [False, False, True, True, True]

@@ -38,6 +38,14 @@ GRID feeds (.jsonl.zst, local)
 | `series` | Series metadata (event, stage, teams) |
 | `drafts` | Ordered pick and ban actions of kept games with team, champion and `phase` (1 or 2) |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
+| `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `slot`, `role_by_slot` (0 top, 1 jungle, 2 mid, 3 bot, 4 support; only jungle is checked), `jungle_verified`, `champion` |
+
+`jungle_verified` is one value per game-team, repeated on its 5 rows: True when roster slot 1 has the
+unique most scuttler kills before 600 s of game time, False when another slot has, null when there are
+no scuttler kills, the top count is tied, or the team has fewer than 5 players. It is a check on the
+slot-order assumption, not a re-assignment of slots. `champion` is the player's champion in that game
+(`games[].teams[].players[].character.name` of the series state). Check 8 reports the shares and the most
+picked champions per slot.
 
 ## Data findings (full run: 728 series, 1,698 games)
 

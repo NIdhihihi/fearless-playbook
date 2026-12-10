@@ -14,6 +14,7 @@ import duckdb
 import pandas as pd
 
 from .config import cache_path
+from .extract import ROLE_BY_SLOT
 
 pd.set_option("display.width", 160)
 pd.set_option("display.max_columns", 20)
@@ -172,6 +173,46 @@ def check_bridge_samples(con, teams: list[str]) -> None:
           "Game 1 vs Game 2+ (Fearless) or Blue vs Red side, and pool champions by role or archetype.")
 
 
+def jungle_shares(roles: pd.DataFrame) -> pd.DataFrame:
+    """True, False and null game-teams (not rows): columns jungle_verified, game_teams, pct."""
+    teams = roles.drop_duplicates(["game_id", "team_id"])
+    label = teams["jungle_verified"].astype(object).map(
+        lambda v: "null" if pd.isna(v) else str(bool(v)))
+    counts = label.value_counts().reindex(["True", "False", "null"], fill_value=0)
+    pct = (counts / max(len(teams), 1) * 100).round(1)
+    return pd.DataFrame({"jungle_verified": counts.index, "game_teams": counts.to_numpy(),
+                         "pct": pct.to_numpy()})
+
+
+def top_champions_by_slot(roles: pd.DataFrame, n: int = 10) -> pd.DataFrame:
+    """The n most picked champions per slot: columns slot, champion, picks (count, then name)."""
+    picks = (roles.dropna(subset=["champion"]).groupby(["slot", "champion"]).size()
+             .rename("picks").reset_index())
+    picks = picks.sort_values(["slot", "picks", "champion"], ascending=[True, False, True])
+    return picks.groupby("slot").head(n).reset_index(drop=True)
+
+
+def check_roles_verified(con) -> None:
+    _title(8, "jungle_verified per game-team and champions per roster slot")
+    has_roles = con.execute("select count(*) from information_schema.tables "
+                            "where table_name = 'roles'").fetchone()[0]
+    if not has_roles:
+        print("no roles table in the cache; rebuild it with: python -m fearless_playbook.extract")
+        return
+    roles = con.execute("select * from roles").df()
+    shares = jungle_shares(roles)
+    print(shares.to_string(index=False))
+    print(f"game-teams: {shares['game_teams'].sum()}. True means roster slot 1 had the unique most "
+          "scuttler kills before 10:00; null means no kills or a tie.")
+    with_champion = roles["champion"].notna().sum()
+    print(f"\nroles rows with a champion: {with_champion} of {len(roles)} "
+          f"({with_champion / max(len(roles), 1):.1%}); a low share means the feed field is wrong")
+    top = top_champions_by_slot(roles)
+    for slot, group in top.groupby("slot"):
+        print(f"\nslot {slot} ({ROLE_BY_SLOT.get(slot, '?')}): top {len(group)} champions by picks")
+        print(group[["champion", "picks"]].to_string(index=False))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--cache", type=Path)
@@ -186,6 +227,7 @@ def main() -> None:
     check_net_worth(con)
     check_series_counts(con)
     check_bridge_samples(con, args.teams)
+    check_roles_verified(con)
 
 
 if __name__ == "__main__":
