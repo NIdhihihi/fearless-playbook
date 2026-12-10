@@ -7,3 +7,5 @@
 - Built local DuckDB cache (1,698 games) and ran all 7 data checks; confirmed Hard Fearless across all 20 events and validated Bridge sample sizes (30-40 champions >= n=8 per major team).
 
 - Implemented data cleaning with Junie (Ask -> Code mode): filtered invalid sessions, aborted drafts (<10 picks), substitute roster slots, and orphan rows; added unit tests.
+
+- Step 3 complete: cleaned cache to 1,697 valid games, 16,970 starter roster rows, and 98.9% standard draft match rate with zero orphans.
