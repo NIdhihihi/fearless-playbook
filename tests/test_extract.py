@@ -1,4 +1,7 @@
-from fearless_playbook.extract import current_game, parse_feed
+import pandas as pd
+
+from fearless_playbook.extract import (clean_games, clean_rosters, current_game, draft_counts,
+                                       format_report, keep_games, parse_feed)
 from synth import GAME, write_feed
 
 
@@ -26,3 +29,74 @@ def test_parse_feed(tmp_path):
     kinds = sorted(e["kind"] for e in events)
     assert kinds == ["dragon", "kill", "tower"]
     assert lengths == {GAME: 1886}
+
+
+def _draft_rows(game_id: str, picks: int, bans: int) -> list[dict]:
+    rows = [{"game_id": game_id, "kind": "ban"} for _ in range(bans)]
+    return rows + [{"game_id": game_id, "kind": "pick"} for _ in range(picks)]
+
+
+def _games() -> pd.DataFrame:
+    return pd.DataFrame({
+        "game_id": ["ok", "badsession", "six", "missedban", "eleven"],
+        "series_id": ["S1"] * 5,
+        "session_valid": [True, False, True, True, True]})
+
+
+def _drafts() -> pd.DataFrame:
+    rows = (_draft_rows("ok", 10, 10) + _draft_rows("badsession", 10, 10)
+            + _draft_rows("six", 6, 6) + _draft_rows("missedban", 10, 9)
+            + _draft_rows("eleven", 11, 10) + _draft_rows("orphan", 10, 10))
+    return pd.DataFrame(rows)
+
+
+def test_draft_counts():
+    counts = draft_counts(_drafts()).set_index("game_id")
+    assert counts.loc["six"].tolist() == [6, 6]
+    assert counts.loc["missedban"].tolist() == [10, 9]
+    assert draft_counts(pd.DataFrame()).empty
+
+
+def test_clean_games_keeps_only_valid_sessions_with_ten_picks():
+    kept, dropped = clean_games(_games(), _drafts())
+    assert sorted(kept["game_id"]) == ["missedban", "ok"]
+    bans = kept.set_index("game_id")["ban_count"]
+    assert bans["missedban"] == 9 and bans["ok"] == 10  # 9 bans is a legitimate draft
+    assert dropped == {"invalid_session": 1, "feed_skipped": 0,
+                       "fewer_than_10_picks": 1, "more_than_10_picks": 1}
+
+
+def test_clean_games_counts_game_without_drafts_and_skipped_feed():
+    games = pd.DataFrame({"game_id": ["nodraft", "skipped"], "series_id": ["S1", "S2"],
+                          "session_valid": [True, True]})
+    kept, dropped = clean_games(games, _drafts(), skipped_series={"S2"})
+    assert kept.empty
+    assert dropped["fewer_than_10_picks"] == 1 and dropped["feed_skipped"] == 1
+
+
+def test_orphan_drafts_and_events_are_removed():
+    kept, _ = clean_games(_games(), _drafts())
+    ids = set(kept["game_id"])
+    drafts = keep_games(_drafts(), ids)
+    events = keep_games(pd.DataFrame({"game_id": ["ok", "orphan", "badsession"],
+                                      "kind": ["kill"] * 3}), ids)
+    assert set(drafts["game_id"]) == ids and len(drafts) == 39  # 20 + 19
+    assert events["game_id"].tolist() == ["ok"]
+    assert keep_games(pd.DataFrame(), ids).empty
+
+
+def test_clean_rosters_keeps_slots_0_to_4_of_kept_games():
+    rosters = pd.DataFrame({"game_id": ["ok"] * 6 + ["gone"] * 2, "team_id": ["T1"] * 8,
+                            "player_id": [f"p{i}" for i in range(8)]})
+    kept, dropped = clean_rosters(rosters, {"ok"})
+    assert kept["slot"].tolist() == [0, 1, 2, 3, 4]
+    assert dropped == {"game_not_kept": 2, "slot_5_or_higher": 1}
+
+
+def test_format_report_lists_reasons():
+    kept, dropped = clean_games(_games(), _drafts())
+    tables = {"games": kept, "drafts": keep_games(_drafts(), set(kept["game_id"])),
+              "events": pd.DataFrame(), "rosters": pd.DataFrame()}
+    text = format_report(tables, dropped, {"game_not_kept": 0})
+    assert "games kept: 2" in text and "invalid_session: 1" in text
+    assert "fewer_than_10_picks: 1" in text and "draft rows kept: 39" in text

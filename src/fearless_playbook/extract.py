@@ -143,6 +143,97 @@ def load_meta(root: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     return games, rosters, series
 
 
+def draft_counts(drafts: pd.DataFrame) -> pd.DataFrame:
+    """Picks and bans per game: columns game_id, pick_count, ban_count."""
+    if drafts.empty:
+        return pd.DataFrame(columns=["game_id", "pick_count", "ban_count"])
+    counts = drafts.groupby(["game_id", "kind"]).size().unstack(fill_value=0)
+    counts = counts.reindex(columns=["pick", "ban"], fill_value=0)
+    counts.columns = ["pick_count", "ban_count"]
+    return counts.reset_index()
+
+
+def clean_games(games: pd.DataFrame, drafts: pd.DataFrame,
+                skipped_series: set[str] = frozenset()) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Keep valid sessions with exactly 10 picks; add ban_count. Each dropped game is counted once.
+
+    Reasons are checked in order: invalid session, unparsed feed, fewer than 10 picks,
+    more than 10 picks. The number of bans is not restricted (missed bans are legitimate).
+    """
+    dropped = {"invalid_session": int((~games["session_valid"]).sum())}
+    games = games[games["session_valid"]]
+    skipped = games["series_id"].isin(skipped_series)
+    dropped["feed_skipped"] = int(skipped.sum())
+    games = games[~skipped].merge(draft_counts(drafts), on="game_id", how="left")
+    games[["pick_count", "ban_count"]] = games[["pick_count", "ban_count"]].fillna(0).astype(int)
+    dropped["fewer_than_10_picks"] = int((games["pick_count"] < 10).sum())
+    dropped["more_than_10_picks"] = int((games["pick_count"] > 10).sum())
+    kept = games[games["pick_count"] == 10].drop(columns="pick_count")
+    return kept.reset_index(drop=True), dropped
+
+
+def keep_games(df: pd.DataFrame, game_ids: set[str]) -> pd.DataFrame:
+    """Keep only rows whose game_id is in game_ids (an empty frame is returned as is)."""
+    if df.empty:
+        return df
+    return df[df["game_id"].isin(game_ids)].reset_index(drop=True)
+
+
+def clean_rosters(rosters: pd.DataFrame, game_ids: set[str]) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Keep roster rows of kept games, with slot 0 to 4 per team (file order).
+
+    The roster file has no known substitute marker, so slots 5 and higher are dropped.
+    """
+    in_kept = rosters["game_id"].isin(game_ids)
+    rosters = rosters[in_kept].copy()
+    rosters["slot"] = rosters.groupby(["game_id", "team_id"]).cumcount()
+    starters = rosters["slot"] < 5
+    dropped = {"game_not_kept": int((~in_kept).sum()), "slot_5_or_higher": int((~starters).sum())}
+    return rosters[starters].reset_index(drop=True), dropped
+
+
+def parse_series(root: Path, todo: pd.DataFrame) -> tuple[list[dict], list[dict], dict[str, int], set[str]]:
+    """Parse every series file in todo; return drafts, events, lengths and the skipped series ids."""
+    drafts, events, lengths, skipped = [], [], {}, set()
+    for i, row in enumerate(todo.itertuples(index=False), 1):
+        try:
+            d, ev, ln = parse_feed(root / row.file, str(row.series_id))
+        except Exception as exc:  # keep going; reported at the end
+            print(f"  ! skipped {row.series_id}: {exc}")
+            skipped.add(str(row.series_id))
+            continue
+        drafts += d
+        events += ev
+        lengths.update(ln)
+        if i % 25 == 0 or i == len(todo):
+            print(f"  {i}/{len(todo)} series parsed")
+    return drafts, events, lengths, skipped
+
+
+def write_cache(out: Path, tables: dict[str, pd.DataFrame]) -> None:
+    """Write each DataFrame as a table in a fresh DuckDB file."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        out.unlink()
+    con = duckdb.connect(str(out))
+    for name, df in tables.items():
+        con.register("df_" + name, df)
+        con.execute(f"CREATE TABLE {name} AS SELECT * FROM df_{name}")
+    con.close()
+
+
+def format_report(tables: dict[str, pd.DataFrame], games_dropped: dict[str, int],
+                  rosters_dropped: dict[str, int]) -> str:
+    """Short cleaning report: kept and dropped counts."""
+    lines = [f"games kept: {len(tables['games'])}", "games dropped:"]
+    lines += [f"  {reason}: {n}" for reason, n in games_dropped.items()]
+    lines += [f"draft rows kept: {len(tables['drafts'])}",
+              f"event rows kept: {len(tables['events'])}",
+              f"roster rows kept: {len(tables['rosters'])}", "roster rows dropped:"]
+    lines += [f"  {reason}: {n}" for reason, n in rosters_dropped.items()]
+    return "\n".join(lines)
+
+
 def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
     root = data_dir()
     if not (root / "lol" / "series.csv").exists():
@@ -152,43 +243,21 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
     todo = series[series["series_id"].isin(valid_series)]
     if limit:
         todo = todo.head(limit)
+    todo_ids = set(todo["series_id"])
 
-    all_drafts, all_events, all_lengths = [], [], {}
-    for i, row in enumerate(todo.itertuples(index=False), 1):
-        path = root / row.file
-        try:
-            d, ev, ln = parse_feed(path, str(row.series_id))
-        except Exception as exc:  # keep going; report at the end
-            print(f"  ! skipped {row.series_id}: {exc}")
-            continue
-        all_drafts += d
-        all_events += ev
-        all_lengths.update(ln)
-        if i % 25 == 0 or i == len(todo):
-            print(f"  {i}/{len(todo)} series parsed")
-
-    games = games[games["series_id"].isin(set(todo["series_id"]))].copy()
-    games["length_s"] = games["game_id"].map(all_lengths)
-    rosters = rosters[rosters["series_id"].isin(set(todo["series_id"]))].copy()
-    rosters["slot"] = rosters.groupby(["game_id", "team_id"]).cumcount()
+    drafts, events, lengths, skipped = parse_series(root, todo)
+    drafts, events = pd.DataFrame(drafts), pd.DataFrame(events)
+    games, games_dropped = clean_games(games[games["series_id"].isin(todo_ids)], drafts, skipped)
+    games["length_s"] = games["game_id"].map(lengths)
+    kept_ids = set(games["game_id"])
+    rosters, rosters_dropped = clean_rosters(rosters[rosters["series_id"].isin(todo_ids)], kept_ids)
+    tables = {"games": games, "rosters": rosters, "series": series[series["series_id"].isin(todo_ids)],
+              "drafts": keep_games(drafts, kept_ids), "events": keep_games(events, kept_ids)}
 
     out = out or cache_path()
-    out.parent.mkdir(parents=True, exist_ok=True)
-    if out.exists():
-        out.unlink()
-    con = duckdb.connect(str(out))
-    for name, df in {
-        "games": games,
-        "rosters": rosters,
-        "series": series[series["series_id"].isin(set(todo["series_id"]))],
-        "drafts": pd.DataFrame(all_drafts),
-        "events": pd.DataFrame(all_events),
-    }.items():
-        con.register("df_" + name, df)
-        con.execute(f"CREATE TABLE {name} AS SELECT * FROM df_{name}")
-    con.close()
-    print(f"cache written: {out}  ({len(games)} games, {len(all_drafts)} draft actions, "
-          f"{len(all_events)} events)")
+    write_cache(out, tables)
+    print(f"cache written: {out}")
+    print(format_report(tables, games_dropped, rosters_dropped))
     return out
 
 

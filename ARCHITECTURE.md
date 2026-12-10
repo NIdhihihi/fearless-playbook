@@ -33,8 +33,8 @@ GRID feeds (.jsonl.zst, local)
 
 | Table | Contents |
 |---|---|
-| `games` | One row per valid game: series, number, patch, teams, sides, winner, `length_s` |
-| `rosters` | Players per game and team in file order, with `slot` 0 to 4 |
+| `games` | One row per clean game (valid session, exactly 10 picks): series, number, patch, teams, sides, winner, `length_s`, `ban_count` |
+| `rosters` | Players of kept games per team in file order, with `slot` 0 to 4 (slots 5 and higher dropped) |
 | `series` | Series metadata (event, stage, teams) |
 | `drafts` | Ordered pick and ban actions with team and champion |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
