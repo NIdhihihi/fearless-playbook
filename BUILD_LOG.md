@@ -13,3 +13,5 @@
 - Step 4a complete: added position-based draft phase column (1 vs 2) handling missed bans, updated ARCHITECTURE.md, and added unit tests.
 
 - Step 4b complete: added player champion extraction (99.9% coverage), built roles table (16,970 rows), and verified via Check 8 that slots 0..4 cleanly map to Top, Jungle, Mid, Bot, and Support.
+
+- Step 4b complete: added player champion extraction (99.9% coverage), built roles table (16,970 rows), and verified via Check 8 that slots 0..4 map to Top, Jungle, Mid, Bot, and Support.
