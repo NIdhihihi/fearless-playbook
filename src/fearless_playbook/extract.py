@@ -153,6 +153,24 @@ def draft_counts(drafts: pd.DataFrame) -> pd.DataFrame:
     return counts.reset_index()
 
 
+def add_phase(drafts: pd.DataFrame) -> pd.DataFrame:
+    """Add phase 1 or 2 to each draft action; row order and index are kept.
+
+    An action is phase 2 when at least 6 picks come before it in seq order within its game.
+    Bans are never counted, so missed bans do not shift the phases.
+    """
+    out = drafts.copy()
+    if out.empty:
+        out["phase"] = pd.Series(dtype=int)
+        return out
+    work = drafts.reset_index(drop=True)
+    work["is_pick"] = (work["kind"] == "pick").astype(int)
+    work = work.sort_values(["game_id", "seq"], kind="stable")
+    picks_before = work.groupby("game_id")["is_pick"].cumsum() - work["is_pick"]
+    out["phase"] = (1 + (picks_before >= 6)).sort_index().astype(int).to_numpy()
+    return out
+
+
 def clean_games(games: pd.DataFrame, drafts: pd.DataFrame,
                 skipped_series: set[str] = frozenset()) -> tuple[pd.DataFrame, dict[str, int]]:
     """Keep valid sessions with exactly 10 picks; add ban_count. Each dropped game is counted once.
@@ -252,7 +270,7 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
     kept_ids = set(games["game_id"])
     rosters, rosters_dropped = clean_rosters(rosters[rosters["series_id"].isin(todo_ids)], kept_ids)
     tables = {"games": games, "rosters": rosters, "series": series[series["series_id"].isin(todo_ids)],
-              "drafts": keep_games(drafts, kept_ids), "events": keep_games(events, kept_ids)}
+              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": keep_games(events, kept_ids)}
 
     out = out or cache_path()
     write_cache(out, tables)

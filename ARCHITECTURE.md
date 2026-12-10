@@ -36,7 +36,7 @@ GRID feeds (.jsonl.zst, local)
 | `games` | One row per clean game (valid session, exactly 10 picks): series, number, patch, teams, sides, winner, `length_s`, `ban_count` |
 | `rosters` | Players of kept games per team in file order, with `slot` 0 to 4 (slots 5 and higher dropped) |
 | `series` | Series metadata (event, stage, teams) |
-| `drafts` | Ordered pick and ban actions with team and champion |
+| `drafts` | Ordered pick and ban actions of kept games with team, champion and `phase` (1 or 2) |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
 
 ## Data findings (full run: 728 series, 1,698 games)
@@ -60,7 +60,10 @@ one `dragon` kind and keeps the type.
 ## Metric definitions (planned)
 
 A game belongs to a team if the team played it. Every rate carries its game count.
-Phase 1 bans are the first six ban actions of a game; phase 2 bans are the last four.
+Each draft action has a `phase`, set from its position relative to the picks, not from a ban
+count (some games have missed bans): an action is phase 2 when at least six picks come before it
+in `seq` order, otherwise phase 1. So picks 1 to 6 and bans before the sixth pick are phase 1;
+picks 7 to 10 and bans after the sixth pick are phase 2.
 
 | Metric | Definition | Minimum n |
 |---|---|---|

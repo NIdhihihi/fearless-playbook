@@ -1,7 +1,7 @@
 import pandas as pd
 
-from fearless_playbook.extract import (clean_games, clean_rosters, current_game, draft_counts,
-                                       format_report, keep_games, parse_feed)
+from fearless_playbook.extract import (add_phase, clean_games, clean_rosters, current_game,
+                                       draft_counts, format_report, keep_games, parse_feed)
 from synth import GAME, write_feed
 
 
@@ -100,3 +100,50 @@ def test_format_report_lists_reasons():
     text = format_report(tables, dropped, {"game_not_kept": 0})
     assert "games kept: 2" in text and "invalid_session: 1" in text
     assert "fewer_than_10_picks: 1" in text and "draft rows kept: 39" in text
+
+
+def _phases(pattern: str, game_id: str = "g") -> list[tuple[str, int]]:
+    """Invented draft from a string of B (ban) and P (pick); returns (kind, phase) per action."""
+    kinds = {"B": "ban", "P": "pick"}
+    drafts = pd.DataFrame({"game_id": game_id, "seq": range(1, len(pattern) + 1),
+                           "kind": [kinds[c] for c in pattern]})
+    return list(zip(drafts["kind"], add_phase(drafts)["phase"]))
+
+
+def _expected(pattern: str, phase_1_len: int) -> list[tuple[str, int]]:
+    kinds = {"B": "ban", "P": "pick"}
+    return [(kinds[c], 1 if i < phase_1_len else 2) for i, c in enumerate(pattern)]
+
+
+def test_add_phase_normal_draft():
+    pattern = "BBBBBBPPPPPPBBBBPPPP"
+    assert _phases(pattern) == _expected(pattern, 12)  # 6 bans + 6 picks, then 4 bans + 4 picks
+
+
+def test_add_phase_missed_phase_2_ban():
+    pattern = "BBBBBBPPPPPPBBBPPPP"  # 6 bans, 6 picks, 3 bans, 4 picks
+    assert _phases(pattern) == _expected(pattern, 12)
+
+
+def test_add_phase_two_missed_phase_1_bans():
+    pattern = "BBBBPPPPPPBBBBPPPP"  # 4 bans, 6 picks, 4 bans, 4 picks
+    result = _phases(pattern)
+    assert result == _expected(pattern, 10)
+    assert [p for k, p in result if k == "ban"] == [1] * 4 + [2] * 4  # a ban count would say 6 + 2
+
+
+def test_add_phase_games_are_independent_and_order_and_index_are_kept():
+    a = pd.DataFrame({"game_id": "a", "seq": [3, 1, 2], "kind": ["pick", "ban", "pick"]})
+    b = pd.DataFrame({"game_id": "b", "seq": range(1, 11), "kind": ["pick"] * 10})
+    drafts = pd.concat([a, b])  # unsorted seq and a repeated index
+    out = add_phase(drafts)
+    assert out["game_id"].tolist() == drafts["game_id"].tolist()
+    assert out.index.tolist() == drafts.index.tolist()
+    assert out[out["game_id"] == "a"]["phase"].tolist() == [1, 1, 1]
+    assert out[out["game_id"] == "b"]["phase"].tolist() == [1] * 6 + [2] * 4
+    assert "phase" not in drafts.columns  # input is not mutated
+
+
+def test_add_phase_empty_frame():
+    out = add_phase(pd.DataFrame(columns=["game_id", "seq", "kind"]))
+    assert out.empty and "phase" in out.columns
