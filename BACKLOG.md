@@ -9,10 +9,10 @@ Tasks marked **[Should]** or **[Could]** are done only if the MVP is deployed an
 2. **Code mode.** Paste: `Implement the plan. Add tests with invented data. Run pytest and bash scripts/check_no_data.sh and show me the output. Summarise what you changed and what you were unsure about.`
 3. You review the diff, run the acceptance step yourself, commit, and add two lines to the build log.
 
-## Shared definitions (put these in `src/fearless_playbook/constants.py`)
+## Shared definitions (put these in `src/fearless_playbook/constants.py`; `WINDOWS` already lives in `windows.py`, so import it from there)
 
 - `MIN_N = 8`, `STRONG_N = 15`, `TOP_K = 10`, confidence level 95%, bootstrap 2000 resamples, seed 42.
-- **Window:** `all` (every game of the team), `last_20` (the team's 20 most recent games), `last_10`. Order games chronologically with a date column if `meta` or `series.csv` has one; otherwise by `series_id`, then `game_number`. Report which you used.
+- **Window:** `all` (every game of the team), `last_20` (the team's 20 most recent games), `last_10`. Order is `games.game_order`; the rule and its date sources are in `ARCHITECTURE.md`, and `windows.last_n_games` returns a team's window.
 - **Team key:** `team_id`; display the most recent `team_name`.
 - **First of team X** (drake, herald, tower, kill): the team of the earliest event of that kind in the game, by `clock_s`.
 - **Locked champions at game n:** every champion picked by either team in games 1 to n-1 of the same series (hard Fearless).
@@ -23,19 +23,19 @@ Tasks marked **[Should]** or **[Could]** are done only if the MVP is deployed an
 
 ## Part A: finish the foundation
 
-### A1. Role decision and wiring
+### A1. Role decision and wiring (done)
 Needs: Check 9 and Check 11 output.
 - Add `role_usable` (boolean) to `roles`: True when `role_method == 'slot_order'` or `role_confidence == 'high'`.
 - If Check 11 shows team-level accuracy below 90% or jungle accuracy below 95% on held-out series, set `role_usable` to False for every inferred row and keep only slot-order rows usable.
 - Document the rule and the measured accuracy in `ARCHITECTURE.md`.
 - Done when: `pytest` passes, the cache rebuilds, and Check 9 prints the share of usable role rows.
 
-### A2. Draft phase column (skip if already merged)
+### A2. Draft phase column (done)
 - Add `phase` (1 or 2) to `drafts`. Bans before the first pick are phase 1; picks 1 to 6 are phase 1; picks 7 to 10 and bans after the sixth pick are phase 2. Do not count bans.
 - Done when: tests cover a normal draft, a missed phase-2 ban and two missed phase-1 bans.
 
-### A3. Chronological game order
-- Add `game_order` (integer, per team) to `games`, using the rule in the shared definitions, plus `league` and `event` columns.
+### A3. Chronological game order (done)
+- Add `game_order` (integer, one global order per game; a team's order is its games sorted by it) to `games`, using the rule in the shared definitions, plus `league`, `event` and `stage` columns.
 - Done when: a test shows the order is stable and `last_20` returns the 20 most recent games.
 
 ---

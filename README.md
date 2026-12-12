@@ -7,8 +7,9 @@ back every claim.
 Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 (Macro Scouting and Draft Management). Solo project.
 
-> **Status:** week 1. The extractor, data checks and tests work. The aggregate builder
-> and the Streamlit app are next (see `TASKS.md`).
+> **Status:** the data pipeline is done: extractor, cleaning, roles, game order, data checks
+> and tests. Metrics, the snapshot builder and the Streamlit app are next (see `BACKLOG.md`
+> and `TASKS.md`).
 
 ## What it does (target)
 
@@ -28,6 +29,8 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 | `DESIGN.md` | Screens, visual style, components, copy |
 | `RULES.md` | Data licensing and evidence rules for everyone, including AI agents |
 | `TASKS.md` | Week-by-week plan and status |
+| `BACKLOG.md` | Detailed task list with done-when checks |
+| `BUILD_LOG.md` | Dated log of what was built and measured |
 | `.env.example` | Environment variables |
 
 ## Setup
@@ -54,7 +57,7 @@ If it lives elsewhere, set `STL_DATA_DIR`.
 ```bash
 python -m fearless_playbook.extract --limit 5   # quick smoke test
 python -m fearless_playbook.extract             # full build into a local DuckDB cache
-python -m fearless_playbook.checks --teams Cloud9 <team2> <team3>
+python -m fearless_playbook.checks --teams "Cloud9 Kia" "T1" "G2 Esports"
 pytest
 ```
 

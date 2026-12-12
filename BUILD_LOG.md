@@ -3,19 +3,17 @@
 ## Dec 9, 2026
 - Finalized PRD, Technical Design, Task Plan, and Submission Checklist.
 - Set up PyCharm + Air environment and isolated GRID starter data outside repo.
-
 - Built local DuckDB cache (1,698 games) and ran all 7 data checks; confirmed Hard Fearless across all 20 events and validated Bridge sample sizes (30-40 champions >= n=8 per major team).
-
 - Implemented data cleaning with Junie (Ask -> Code mode): filtered invalid sessions, aborted drafts (<10 picks), substitute roster slots, and orphan rows; added unit tests.
-
 - Step 3 complete: cleaned cache to 1,697 valid games, 16,970 starter roster rows, and 98.9% standard draft match rate with zero orphans.
-
 - Step 4a complete: added position-based draft phase column (1 vs 2) handling missed bans, updated ARCHITECTURE.md, and added unit tests.
-
 - Step 4b complete: added player champion extraction (99.9% coverage), built roles table (16,970 rows), and verified via Check 8 that slots 0..4 cleanly map to Top, Jungle, Mid, Bot, and Support.
-
 
 ## Dec 12, 2026
 - A1 complete: added roles.role_usable (slot_order, or inferred high when the Check 11 gate passes: team 97.4% >= 90%, jungle 98.9% >= 95%). Real cache: 16,945 of 16,970 role rows usable (99.9%); the 5 unusable game-teams are 4 medium and 1 low. Check 9 prints the usable share.
-
 - Gate is a recorded constant (INFERRED_ROLES_USABLE) in roles.py; weakest slice is one-game series at 88.4% team accuracy, documented not gated. HIGH_MARGIN and MEDIUM_MARGIN unchanged.
+- Docs: added Environment and Git rules and the no-repeat rule to .junie/AGENTS.md, marked A1 and A2 done in BACKLOG.md, ticked finished items in TASKS.md.
+- A3 complete: games gets game_order (started_at, then series scheduled_start, then numeric series_id as a proxy), plus event, league (event text before " - ") and stage; windows.last_n_games returns a team's N most recent games. Fixed a pandas date-format guess that turned differently written dates into missing ones; the build report lists games per date source.
+- Real-data build after A3: all 1,697 kept games ordered by started_at (0 scheduled_start, 0 fallback); 1 game dropped for an invalid session.
+- Re-ran checks: totals reconcile (1,697 games, 3,394 game-teams, 728 series) and the Check 11 gate still passes (team 97.4%, jungle 98.9%). Kept HIGH_MARGIN 3.0 and MEDIUM_MARGIN 1.0: the suggested 1.43 is just the minimum held-out margin, not evidence.
+- Docs: refreshed stale counts and the roles row in ARCHITECTURE.md, the window rule in BACKLOG.md, status and doc list in README.md, layout in .junie/AGENTS.md. Next task: B1.

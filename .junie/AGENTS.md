@@ -12,10 +12,20 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
 - Data checks: `python -m fearless_playbook.checks --teams "Cloud9 Kia" "T1" "G2 Esports"`
 - Data safety: `bash scripts/check_no_data.sh` (must print OK before every commit)
 
+## Environment
+
+- Windows with PowerShell; the virtual environment is `.venv`. Set `STL_DATA_DIR` (the data clone)
+  before `extract`. `bash scripts/check_no_data.sh` may print a harmless `-u` error line; the
+  result line (OK) is what counts.
+- The agent never reads real data. The agent implements and runs `pytest`; the user runs
+  `extract` and `checks` on the real data and pastes the output for review. Do not repeat the
+  caveat that real-data runs were skipped.
+
 ## Layout
 
 - `src/fearless_playbook/`: `config.py` (paths from env), `extract.py` (feeds to DuckDB cache),
-  `checks.py` (data checks). Planned: `metrics/`, `snapshot.py`, `app/` (Streamlit).
+  `roles.py` (role inference), `windows.py` (a team's last N games), `checks.py` (data checks).
+  Planned: `metrics/`, `snapshot.py`, `app/` (Streamlit).
 - `tests/`: pytest; use the invented feed in `tests/synth.py`.
 - `scripts/`: data-safety scripts. `cache/` and the data clone are local only.
 
@@ -43,6 +53,8 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
 - Keep functions short and readable; the owner must be able to explain every line.
 - Add or update tests with every behaviour change. Prefer plain pandas and DuckDB SQL.
 - Do not refactor unrelated code in the same change.
+- Before writing code or docs, check whether the fact is already there. Update the existing
+  line instead of adding a second one; never state the same thing in two places.
 
 ## Working style
 
@@ -51,5 +63,17 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
 - Summarise what changed and what you were unsure about at the end.
 - One `BACKLOG.md` task per session. You only know what is in the repo files, not earlier chats,
   so keep context in the repo and do not start a second task in the same session.
+- The user is new to League of Legends: explain game terms in plain language.
 - At the end of every successful task, suggest two lines for `BUILD_LOG.md`, name the next
   `BACKLOG.md` task, and prompt the user to start a new session for it.
+- Write `BUILD_LOG.md` only when asked. Layout: one dated `##` section per day, one bullet per
+  line, no blank lines between bullets.
+- When a task is done, mark it done in `BACKLOG.md` (and `TASKS.md` if it has an item); keep the
+  details in `BUILD_LOG.md`, not in both.
+- Finished plans in `.junie/plans/` stay in the repo as a record; do not delete them.
+
+## Git
+
+- Commit and push only when asked. One commit per task, with a short conventional message
+  (`feat:`, `fix:`, `docs:`) and no `Co-authored-by` trailer.
+- Run `git status` first and say if earlier tasks left uncommitted changes.

@@ -11,7 +11,7 @@ reads only those aggregates. Raw feeds and the local cache never leave the devel
 GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
-   -> metrics / aggregate   [planned] per team, league and patch window
+   -> metrics / aggregate   [planned] per team and window (all, last 20, last 10)
    -> snapshot (aggregates) [planned] the only data file that is committed
    -> Streamlit app         [planned] six screens, reads the snapshot
 ```
@@ -33,12 +33,19 @@ GRID feeds (.jsonl.zst, local)
 
 | Table | Contents |
 |---|---|
-| `games` | One row per clean game (valid session, exactly 10 picks): series, number, patch, teams, sides, winner, `length_s`, `ban_count` |
+| `games` | One row per clean game (valid session, exactly 10 picks): series, number, patch, teams, sides, winner, `length_s`, `ban_count`, `event`, `league`, `stage`, `game_order` (see below) |
 | `rosters` | Players of kept games per team in file order, with `slot` 0 to 4 (slots 5 and higher dropped) |
 | `series` | Series metadata (event, stage, teams) |
 | `drafts` | Ordered pick and ban actions of kept games with team, champion and `phase` (1 or 2) |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
 | `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `slot`, `champion` (`games[].teams[].players[].character.name` of the series state), `role` (top, jungle, mid, bot, support), `role_method` (`slot_order`, `inferred_series` or `inferred_game`), `role_confidence` (`high`, `medium`, `low`; null for `slot_order`), `role_usable` (boolean, never null: true for `slot_order` rows and for inferred rows with `high` confidence, see below), `role_by_slot` (from roster order: 0 top, 1 jungle, 2 mid, 3 bot, 4 support), `jungle_verified`. `role`, `role_method` and `role_confidence` are null for game-teams that cannot be assigned (fewer than 5 roster rows, or no ordered game-team to learn from) |
+
+**`game_order`.** One global chronological position per kept game (1 = oldest), so a team's window is its
+games sorted by `game_order` (`windows.last_n_games`). Date: `started_at` from `meta/games.csv`, else the
+series' `scheduled_start`; ties by `game_number`, then `game_id`. A game with neither date is a proxy: it is
+placed before all dated games, in numeric `series_id` order, so it never enters a recent window. The build
+report prints the games per source. `event` and `stage` come from `series`; `league` is the `event` text
+before " - " (the whole text if there is none); a game without a series row gets `unknown`.
 
 Roster order is role order only in ordered game-teams (Check 10). In other game-teams roles are inferred in
 `roles.py` from champions and player history; `role_method` and `role_confidence` say how. The scuttler test
@@ -55,18 +62,20 @@ inferred row is false and only `slot_order` rows stay usable. Measured: team 97.
 as `INFERRED_ROLES_USABLE` in `roles.py`; after a re-run that fails, set it to false and rebuild. Check 9 prints
 the usable share of roles rows. The accuracy is optimistic: the held-out games are ordered, so they have clear
 champion evidence, and teams with one game in the series scored only 88.4% team accuracy (below the 90% line;
-documented, not gated). `medium` rows scored 65% on only 4 game-teams, too few to judge.
+documented, not gated). `medium` rows scored 65% per player and 25% per team (1 of 4 game-teams), too few to judge.
+`HIGH_MARGIN` 3.0 and `MEDIUM_MARGIN` 1.0 stay: the 1.43 that Check 11 suggests is just the smallest held-out
+margin, and only 5 game-teams lie below 3.0.
 
-## Data findings (full run: 728 series, 1,698 games)
+## Data findings (full run: 728 series, 1,697 kept games, 3,394 game-teams)
 
 | Check | Result | Consequence |
 |---|---|---|
-| Draft order | 97.0% of 1,739 drafted games follow 6 bans, 6 picks, 4 bans, 4 picks; the rest are partial | Keep games with all 10 picks; drop aborted drafts |
-| Draft rows vs games | 1,739 drafted games vs 1,698 game rows | Drop orphan draft and event rows from invalid sessions |
+| Draft order | 98.9% of the 1,697 kept games follow 6 bans, 6 picks, 4 bans, 4 picks; the rest miss a ban | Keep games with all 10 picks; drop aborted drafts; `phase` is set by position |
+| Draft rows vs games | Before cleaning: 1,739 drafted games vs 1,698 game rows; after cleaning: 1,697 games, no orphan rows | Drop orphan draft and event rows from invalid sessions |
 | Fearless variant | 0% own-pick and 0% opponent-pick repeats in all 20 events | Hard Fearless: a pick by either team locks that champion for the rest of the series |
-| Roles | Roster slot 1 takes 57% of jungle objectives; other slots 4% to 14% | Slot 1 is probably the jungler; verify per game before use |
+| Roles | Roster slot 1 takes 57% of jungle objectives; other slots 4% to 14%; only 1,402 of 3,394 game-teams have an ordered roster (Checks 10, 11) | Slot order is trusted only for those; other roles are inferred (`roles` table) |
 | Game length | 1,697 games, min 1,312 s, median 1,919 s, max 3,556 s | Final game clock is usable for game length |
-| Net worth | Sampled for 72.6% (minute 10) and 79.0% (minute 15) of team-games, one player at a time | Gold gap dropped from the MVP |
+| Net worth | Sampled for 72.6% (minute 10) and 79.0% (minute 15) of team-games, one player at a time | Gold gap dropped from the MVP; team-level gold is a spike (`BACKLOG.md` B4) |
 | Teams | 53 teams, 38 with at least 30 games; Cloud9 Kia has 142 games in 53 series | Show all teams, grey out thin ones |
 | Bridge samples | Champions with n >= 8 on both sides: 40 (Cloud9 Kia), 31 (T1), 30 (G2); with n >= 15: 14, 5, 4 | Single-champion splits cannot carry the bridge |
 
