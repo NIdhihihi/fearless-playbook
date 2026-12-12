@@ -50,6 +50,9 @@ JUNGLE_SLOT = 1
 EARLY_SECONDS = 600
 GAME_TEAM = ["game_id", "team_id"]
 
+# Where a game's date came from, best first; the last is a proxy, not a date.
+ORDER_SOURCES = ["started_at", "scheduled_start", "series_id_fallback"]
+
 
 def iter_envelopes(path: Path) -> Iterator[dict]:
     """Yield one envelope per line without loading the whole file."""
@@ -266,6 +269,35 @@ def clean_games(games: pd.DataFrame, drafts: pd.DataFrame,
     return kept.reset_index(drop=True), dropped
 
 
+def add_game_order(games: pd.DataFrame, series: pd.DataFrame
+                   ) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Add game_order (1 = oldest), event, league and stage; return (games, games per date source).
+
+    Date: games.started_at, else the series' scheduled_start. Games with neither come first (so
+    they never take a place in a recent window) in numeric series_id order, a proxy. Ties are
+    broken by game_number, then game_id, so the order is stable. league is the event text before
+    ' - '; a game without an event gets 'unknown' (as in checks.py).
+    """
+    out = games.merge(series[["series_id", "event", "stage", "scheduled_start"]],
+                      on="series_id", how="left", validate="m:1")
+    # ISO8601 reads each value on its own; the default guesses one format from the first value
+    # and would turn differently written dates into missing ones.
+    started = pd.to_datetime(out["started_at"], errors="coerce", utc=True, format="ISO8601")
+    scheduled = pd.to_datetime(out["scheduled_start"], errors="coerce", utc=True, format="ISO8601")
+    source = pd.Series(ORDER_SOURCES[2], index=out.index)
+    source[scheduled.notna()] = ORDER_SOURCES[1]
+    source[started.notna()] = ORDER_SOURCES[0]
+    out["_when"] = started.fillna(scheduled)
+    out["_series_num"] = pd.to_numeric(out["series_id"], errors="coerce")
+    out["event"] = out["event"].fillna("unknown")
+    out["league"] = out["event"].str.split(" - ", n=1).str[0].str.strip()
+    keys = ["_when", "_series_num", "game_number", "game_id"]
+    out = out.sort_values(keys, na_position="first").reset_index(drop=True)
+    out["game_order"] = range(1, len(out) + 1)
+    out = out.drop(columns=["_when", "_series_num", "scheduled_start"])
+    return out, source.value_counts().reindex(ORDER_SOURCES, fill_value=0).to_dict()
+
+
 def keep_games(df: pd.DataFrame, game_ids: set[str]) -> pd.DataFrame:
     """Keep only rows whose game_id is in game_ids (an empty frame is returned as is)."""
     if df.empty:
@@ -319,10 +351,14 @@ def write_cache(out: Path, tables: dict[str, pd.DataFrame]) -> None:
 
 
 def format_report(tables: dict[str, pd.DataFrame], games_dropped: dict[str, int],
-                  rosters_dropped: dict[str, int]) -> str:
-    """Short cleaning report: kept and dropped counts."""
+                  rosters_dropped: dict[str, int], order_sources: dict[str, int] | None = None
+                  ) -> str:
+    """Short cleaning report: kept and dropped counts, and the games per game-order source."""
     lines = [f"games kept: {len(tables['games'])}", "games dropped:"]
     lines += [f"  {reason}: {n}" for reason, n in games_dropped.items()]
+    if order_sources is not None:
+        lines.append("game order source (series_id_fallback is a proxy, not a date):")
+        lines += [f"  {source}: {n}" for source, n in order_sources.items()]
     lines += [f"draft rows kept: {len(tables['drafts'])}",
               f"event rows kept: {len(tables['events'])}",
               f"roster rows kept: {len(tables['rosters'])}", "roster rows dropped:"]
@@ -344,6 +380,7 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
     drafts, events, lengths, champions, skipped = parse_series(root, todo)
     drafts, events = pd.DataFrame(drafts), pd.DataFrame(events)
     games, games_dropped = clean_games(games[games["series_id"].isin(todo_ids)], drafts, skipped)
+    games, order_sources = add_game_order(games, series)
     games["length_s"] = games["game_id"].map(lengths)
     kept_ids = set(games["game_id"])
     rosters, rosters_dropped = clean_rosters(rosters[rosters["series_id"].isin(todo_ids)], kept_ids)
@@ -356,7 +393,7 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
     out = out or cache_path()
     write_cache(out, tables)
     print(f"cache written: {out}")
-    print(format_report(tables, games_dropped, rosters_dropped))
+    print(format_report(tables, games_dropped, rosters_dropped, order_sources))
     print(role_report(roles, margins))
     return out
 
