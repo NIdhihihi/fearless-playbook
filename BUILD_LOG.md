@@ -14,4 +14,8 @@
 
 - Step 4b complete: added player champion extraction (99.9% coverage), built roles table (16,970 rows), and verified via Check 8 that slots 0..4 cleanly map to Top, Jungle, Mid, Bot, and Support.
 
-- Step 4b complete: added player champion extraction (99.9% coverage), built roles table (16,970 rows), and verified via Check 8 that slots 0..4 map to Top, Jungle, Mid, Bot, and Support.
+
+## Dec 12, 2026
+- A1 complete: added roles.role_usable (slot_order, or inferred high when the Check 11 gate passes: team 97.4% >= 90%, jungle 98.9% >= 95%). Real cache: 16,945 of 16,970 role rows usable (99.9%); the 5 unusable game-teams are 4 medium and 1 low. Check 9 prints the usable share.
+
+- Gate is a recorded constant (INFERRED_ROLES_USABLE) in roles.py; weakest slice is one-game series at 88.4% team accuracy, documented not gated. HIGH_MARGIN and MEDIUM_MARGIN unchanged.

@@ -20,6 +20,7 @@ import pandas as pd
 import zstandard
 
 from .config import cache_path, data_dir
+from .roles import ROLE_BY_SLOT, assign_roles, role_report
 
 # GRID event type -> short kind stored in the cache.
 EVENT_KINDS = {
@@ -44,8 +45,7 @@ EVENT_KINDS = {
 }
 DRAFT_TYPES = {"team-picked-character", "team-banned-character"}
 
-# Roster slot -> role label. Only the jungle slot is verified (see verify_jungle).
-ROLE_BY_SLOT = {0: "top", 1: "jungle", 2: "mid", 3: "bot", 4: "support"}
+# Only the jungle slot is verified (see verify_jungle); ROLE_BY_SLOT lives in roles.py.
 JUNGLE_SLOT = 1
 EARLY_SECONDS = 600
 GAME_TEAM = ["game_id", "team_id"]
@@ -348,14 +348,16 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
     kept_ids = set(games["game_id"])
     rosters, rosters_dropped = clean_rosters(rosters[rosters["series_id"].isin(todo_ids)], kept_ids)
     events = keep_games(events, kept_ids)
-    tables = {"games": games, "rosters": rosters, "series": series[series["series_id"].isin(todo_ids)],
-              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": events,
-              "roles": build_roles(rosters, events, champions)}
+    series = series[series["series_id"].isin(todo_ids)]
+    roles, margins = assign_roles(build_roles(rosters, events, champions), games, series)
+    tables = {"games": games, "rosters": rosters, "series": series,
+              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": events, "roles": roles}
 
     out = out or cache_path()
     write_cache(out, tables)
     print(f"cache written: {out}")
     print(format_report(tables, games_dropped, rosters_dropped))
+    print(role_report(roles, margins))
     return out
 
 

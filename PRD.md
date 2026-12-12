@@ -1,7 +1,7 @@
 # Product Requirements: Fearless Playbook
 
 Cloud9 x JetBrains "Sky's The Limit" 2026, Category 2 (League of Legends).
-Hackathon deadline: Jan 12, 2027, 11:00am PST. Solo build, target submission Jan 10.
+Hackathon deadline: Jan 13, 2027, 12:30am IST. Solo build, target submission Jan 10.
 
 ## Pitch
 

@@ -38,14 +38,24 @@ GRID feeds (.jsonl.zst, local)
 | `series` | Series metadata (event, stage, teams) |
 | `drafts` | Ordered pick and ban actions of kept games with team, champion and `phase` (1 or 2) |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
-| `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `slot`, `role_by_slot` (0 top, 1 jungle, 2 mid, 3 bot, 4 support; only jungle is checked), `jungle_verified`, `champion` |
+| `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `slot`, `champion` (`games[].teams[].players[].character.name` of the series state), `role` (top, jungle, mid, bot, support), `role_method` (`slot_order`, `inferred_series` or `inferred_game`), `role_confidence` (`high`, `medium`, `low`; null for `slot_order`), `role_usable` (boolean, never null: true for `slot_order` rows and for inferred rows with `high` confidence, see below), `role_by_slot` (from roster order: 0 top, 1 jungle, 2 mid, 3 bot, 4 support), `jungle_verified`. `role`, `role_method` and `role_confidence` are null for game-teams that cannot be assigned (fewer than 5 roster rows, or no ordered game-team to learn from) |
 
-`jungle_verified` is one value per game-team, repeated on its 5 rows: True when roster slot 1 has the
-unique most scuttler kills before 600 s of game time, False when another slot has, null when there are
-no scuttler kills, the top count is tied, or the team has fewer than 5 players. It is a check on the
-slot-order assumption, not a re-assignment of slots. `champion` is the player's champion in that game
-(`games[].teams[].players[].character.name` of the series state). Check 8 reports the shares and the most
-picked champions per slot.
+Roster order is role order only in ordered game-teams (Check 10). In other game-teams roles are inferred in
+`roles.py` from champions and player history; `role_method` and `role_confidence` say how. The scuttler test
+(`jungle_verified`) is informational only, because laners also take scuttlers, and must not gate any metric.
+Check 11 validates the inference. The confidence thresholds (`HIGH_MARGIN`, `MEDIUM_MARGIN`) are provisional
+until confirmed from Check 11.
+
+**`role_usable`.** Metrics that show a player's role use only rows with `role_usable` true: `role_method`
+is `slot_order`, or `role_confidence` is `high`. Rows without a role, and inferred `medium` or `low` rows, are
+false. Gate: inferred roles are usable only if Check 11 (5-fold by series, held-out ordered game-teams) shows
+team accuracy (all five roles right) of at least 90% and jungle accuracy of at least 95%; otherwise every
+inferred row is false and only `slot_order` rows stay usable. Measured: team 97.4% (1,402 game-teams), jungle
+98.9% (1,402 players), so the gate passes. Check 11 is too slow for the cache build, so the result is recorded
+as `INFERRED_ROLES_USABLE` in `roles.py`; after a re-run that fails, set it to false and rebuild. Check 9 prints
+the usable share of roles rows. The accuracy is optimistic: the held-out games are ordered, so they have clear
+champion evidence, and teams with one game in the series scored only 88.4% team accuracy (below the 90% line;
+documented, not gated). `medium` rows scored 65% on only 4 game-teams, too few to judge.
 
 ## Data findings (full run: 728 series, 1,698 games)
 

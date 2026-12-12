@@ -1,5 +1,7 @@
+import duckdb
 import pandas as pd
 
+from fearless_playbook import extract
 from fearless_playbook.extract import (add_phase, build_roles, clean_games, clean_rosters,
                                        current_game, draft_counts, format_report, keep_games,
                                        parse_feed)
@@ -235,3 +237,39 @@ def test_build_roles_adds_player_champion():
     assert len(roles) == 5  # one row per roster player
     assert roles["champion"].tolist()[:2] == ["Ornn", "Vi"]
     assert roles["champion"].isna().tolist() == [False, False, True, True, True]
+
+
+def test_build_cache_writes_role_columns_and_prints_the_role_report(tmp_path, monkeypatch, capsys):
+    """Whole build on invented files: one valid game, so there is no ordered reference yet."""
+    (tmp_path / "meta").mkdir()
+    (tmp_path / "lol").mkdir()
+    pd.DataFrame({"title": "lol", "game_id": ["g1"], "series_id": ["S1"], "team1_id": ["T1"],
+                  "team2_id": ["T2"], "winner_team_id": ["T1"], "session_valid": [True],
+                  "game_number": [1]}).to_csv(tmp_path / "meta" / "games.csv", index=False)
+    rosters = pd.DataFrame({"title": "lol", "series_id": "S1", "game_id": "g1",
+                            "team_id": ["T1"] * 5 + ["T2"] * 5,
+                            "player_id": [f"p{i}" for i in range(10)]})
+    rosters.to_csv(tmp_path / "meta" / "rosters.csv", index=False)
+    pd.DataFrame({"series_id": ["S1"], "file": ["S1.jsonl.zst"], "event": ["Event A"]}).to_csv(
+        tmp_path / "lol" / "series.csv", index=False)
+    drafts = [{"series_id": "S1", "game_id": "g1", "seq": i, "kind": "pick", "team_id": "T1",
+               "champion": f"c{i}"} for i in range(10)]
+    events = [{"series_id": "S1", "game_id": "g1", "clock_s": 100, "kind": "kill", "subtype": None,
+               "team_id": "T1", "side": "blue", "player_id": "p0", "target_id": "x", "x": 1.0,
+               "y": 2.0, "net_worth": 4000}]
+    champions = {"g1": {f"p{i}": f"c{i}" for i in range(10)}}
+    monkeypatch.setenv("STL_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(extract, "parse_series",
+                        lambda root, todo: (drafts, events, {"g1": 1800}, champions, set()))
+    out = extract.build_cache(out=tmp_path / "cache.duckdb")
+    printed = capsys.readouterr().out
+    con = duckdb.connect(str(out), read_only=True)
+    columns = [r[0] for r in con.execute("describe roles").fetchall()]
+    assert columns == ["game_id", "team_id", "player_id", "slot", "champion", "role", "role_method",
+                       "role_confidence", "role_usable", "role_by_slot", "jungle_verified"]
+    assert con.execute("select count(*) from roles").fetchone()[0] == 10
+    assert con.execute("select count(role) from roles").fetchone()[0] == 0  # nothing to learn from
+    con.close()
+    assert "no ordered game-teams" in printed
+    assert "roles: 2 game-teams, 2 without a role" in printed
+    assert "margin distribution: no inferred game-teams" in printed

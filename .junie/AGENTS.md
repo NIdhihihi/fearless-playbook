@@ -49,3 +49,7 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
 - Plan first, then change. Keep each task small enough to review as one diff.
 - After changes, run `pytest` and `bash scripts/check_no_data.sh` and report the results.
 - Summarise what changed and what you were unsure about at the end.
+- One `BACKLOG.md` task per session. You only know what is in the repo files, not earlier chats,
+  so keep context in the repo and do not start a second task in the same session.
+- At the end of every successful task, suggest two lines for `BUILD_LOG.md`, name the next
+  `BACKLOG.md` task, and prompt the user to start a new session for it.
