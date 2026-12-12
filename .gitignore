@@ -17,3 +17,9 @@ venv/
 cache/
 data/
 stl-hackathon-2026-grid-starter/
+
+*.egg-info/
+.awb/
+.pytest_cache/
+*.sqlite3
+*.duckdb.wal
