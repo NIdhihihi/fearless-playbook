@@ -17,3 +17,10 @@
 - Real-data build after A3: all 1,697 kept games ordered by started_at (0 scheduled_start, 0 fallback); 1 game dropped for an invalid session.
 - Re-ran checks: totals reconcile (1,697 games, 3,394 game-teams, 728 series) and the Check 11 gate still passes (team 97.4%, jungle 98.9%). Kept HIGH_MARGIN 3.0 and MEDIUM_MARGIN 1.0: the suggested 1.43 is just the minimum held-out margin, not evidence.
 - Docs: refreshed stale counts and the roles row in ARCHITECTURE.md, the window rule in BACKLOG.md, status and doc list in README.md, layout in .junie/AGENTS.md. Next task: B1.
+
+## Dec 14, 2026
+- B1 complete: metrics/draft.py returns ban (phase 1 and 2), pick (all, blue, red), first-pick and per-player pool tables, top 15 rows each as {champion, count, n_games, rate}; constants.py added with the shared thresholds and TABLE_ROWS = 15.
+- Decisions: player_id only (the cache has no player names); rows under n = 8 are kept with n_games; first-pick share is overall only; only bans the team made count; player role is the most common role_usable role, else None.
+- Aggregate-only CLI added (python -m fearless_playbook.metrics.draft --team ... --window ...). Cloud9 Kia all-window output checked on real data: 142 games (69 blue, 73 red), player and pick counts consistent. 14 new tests, 124 pass.
+- Re-ran checks: totals reconcile (1,697 games, 3,394 game-teams) and Check 11 still passes (team 97.4%, jungle 98.9%). Kept HIGH_MARGIN 3.0 and MEDIUM_MARGIN 1.0; the suggested 1.43 is the minimum held-out margin, not evidence.
+- Docs: ARCHITECTURE.md metric rows and status labels, README.md status and usage, .junie/AGENTS.md layout, BACKLOG.md and TASKS.md ticked. Not yet checked on real data: T1 and G2 Esports. Next task: B2 (Fearless pool collapse, metrics/fearless.py).

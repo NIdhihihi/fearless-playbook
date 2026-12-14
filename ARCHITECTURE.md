@@ -1,6 +1,6 @@
 # Architecture and Metric Spec
 
-Status key: **built** = in the repo and tested, **planned** = next on the task list.
+Status key: **built** = in the repo and tested, **planned** = next on the task list, **partly built** = some parts built.
 
 ## Overview
 
@@ -11,7 +11,7 @@ reads only those aggregates. Raw feeds and the local cache never leave the devel
 GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
-   -> metrics / aggregate   [planned] per team and window (all, last 20, last 10)
+   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft metrics built
    -> snapshot (aggregates) [planned] the only data file that is committed
    -> Streamlit app         [planned] six screens, reads the snapshot
 ```
@@ -84,7 +84,7 @@ with the highest game sequence number at that moment. Some feeds emit only typed
 events, others only a generic dragon event, others both; the extractor merges them into
 one `dragon` kind and keeps the type.
 
-## Metric definitions (planned)
+## Metric definitions (draft metrics built, the rest planned)
 
 A game belongs to a team if the team played it. Every rate carries its game count.
 Each draft action has a `phase`, set from its position relative to the picks, not from a ban
@@ -94,15 +94,19 @@ picks 7 to 10 and bans after the sixth pick are phase 2.
 
 | Metric | Definition | Minimum n |
 |---|---|---|
-| Ban rate | Games where the team banned X / games the team played | 8 |
-| Pick rate | Games where the team picked X / games played, also by side | 8 |
-| Opened-with pick | Share of games where the team's first pick was X | 8 |
-| Player pool | Distinct champions per player and pick concentration | 8 per player |
+| Ban rate | Games where the team banned X / games the team played, split by phase 1 and 2 | 8 |
+| Pick rate | Games where the team picked X / games played; by side: / games played on that side | 8 |
+| First-pick share | Share of games where the team's first pick (lowest `seq`) was X | 8 |
+| Player pool | Per player: games and pick counts per champion, from `roles` (games the player played for the team); `role` only when `role_usable` | 8 per player |
 | Pool collapse | For Game n, share of the team's Game-1 top-10 picks already used earlier in the series | 5 series per game number |
 | First drake, herald, tower, grub, Baron | Median game-clock second of the team's first such kill, and how often they take it first | 8 |
 | Objective priority | Share of early objectives taken before the opponent | 8 |
 | Game length | Median seconds at game end | 8 |
 | Early lead at 15:00 | Team kills, towers and objectives minus the opponent's, counted up to 15:00 of game time | 8 |
+
+Draft metrics (`metrics/draft.py`) are tables of the top 15 rows by count, then champion name. Each row is
+`{champion, count, n_games, rate}`, where `n_games` is the denominator above. Rows under the minimum n are kept
+with their `n_games`, so the UI can grey them. Only bans made by the team count.
 
 ## The bridge (planned)
 

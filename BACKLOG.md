@@ -44,7 +44,7 @@ Needs: Check 9 and Check 11 output.
 
 All outputs are plain Python dicts built from DataFrames; every number has its `n`.
 
-### B1. Draft metrics: `metrics/draft.py`
+### B1. Draft metrics: `metrics/draft.py` (done)
 For each team and window:
 - Ban rate per champion, split by phase 1 and 2: games the team banned it / games in window.
 - Pick rate per champion, overall and by side (blue, red).

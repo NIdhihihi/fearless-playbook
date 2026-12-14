@@ -8,8 +8,8 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 (Macro Scouting and Draft Management). Solo project.
 
 > **Status:** the data pipeline is done: extractor, cleaning, roles, game order, data checks
-> and tests. Metrics, the snapshot builder and the Streamlit app are next (see `BACKLOG.md`
-> and `TASKS.md`).
+> and tests, and the draft metrics (`metrics/draft.py`). The other metrics, the snapshot
+> builder and the Streamlit app are next (see `BACKLOG.md` and `TASKS.md`).
 
 ## What it does (target)
 
@@ -58,6 +58,7 @@ If it lives elsewhere, set `STL_DATA_DIR`.
 python -m fearless_playbook.extract --limit 5   # quick smoke test
 python -m fearless_playbook.extract             # full build into a local DuckDB cache
 python -m fearless_playbook.checks --teams "Cloud9 Kia" "T1" "G2 Esports"
+python -m fearless_playbook.metrics.draft --team "Cloud9 Kia" --window all   # draft aggregates
 pytest
 ```
 

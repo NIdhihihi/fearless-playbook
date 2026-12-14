@@ -18,7 +18,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 - [x] Add Junie guidelines (`.junie/AGENTS.md`) and `.aiignore`
 - [x] Data cleaning: valid sessions only, complete drafts only, no orphan rows
 - [x] Per-game role check and a `roles` table (with `role_usable`, backlog A1)
-- [ ] Ban and pick rates for 2 or 3 teams, sanity-checked against real games
+- [x] Ban and pick rates for 2 or 3 teams, sanity-checked against real games
 
 ## Week 2 (Dec 15 to 21): draft layer. Gate: draft screens on real aggregates
 
