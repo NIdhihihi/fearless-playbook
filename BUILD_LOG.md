@@ -26,3 +26,5 @@
 - Docs: ARCHITECTURE.md metric rows and status labels, README.md status and usage, .junie/AGENTS.md layout, BACKLOG.md and TASKS.md ticked. Not yet checked on real data: T1 and G2 Esports. Next task: B2 (Fearless pool collapse, metrics/fearless.py).
 - B2 done: metrics/fearless.py plus shared metrics/pool.py (usual picks, gap rule, locked champions); usual picks come from the window, and games after a missing game number are excluded.
 - Share and fallbacks are null under 5 series (game 1 too); a short pool divides by its real size; real-data runs on Cloud9 Kia, T1 and G2 show 0% at game 1 and a rising share; pytest and check_no_data.sh pass. Next task: B3.
+- B3 done: metrics/macro.py (first drake/herald/tower/kill, grubs, Baron, game length, win rate, kills and towers lead at 15:00) for team windows and league baseline; ties in the same second count for neither team, medians null below 8; 15 new tests, 159 pass
+- B3 verified on real data: Cloud9 Kia 142, T1 108, G2 117 games; league win rate and first-drake rate exactly 0.5; Cloud9 Kia last_20 first-drake 0.75 vs 0.55 overall. Next task: B4 (net worth spike).

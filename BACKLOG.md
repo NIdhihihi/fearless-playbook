@@ -61,7 +61,7 @@ For each team and window, for game numbers 1 to 5:
 - Value is null when `series_n < 5`.
 - Done when: game 1 always has locked share 0; the share is non-decreasing on average across games; tests cover a Bo3.
 
-### B3. Macro metrics: `metrics/macro.py`
+### B3. Macro metrics: `metrics/macro.py` (done)
 For each team and window, plus a league baseline (all teams, all games):
 - First drake, herald, tower, kill: rate the team took it first, and median `clock_s` over the games where the team took it.
 - Void grubs per game (mean), Baron first rate, game length median, win rate.
