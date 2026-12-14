@@ -68,7 +68,7 @@ For each team and window, plus a league baseline (all teams, all games):
 - Kills and towers lead at 15:00: team count minus opponent count of kill and tower events with `clock_s <= 900`, mean and median.
 - Done when: tests with an invented game; medians are shown only when `n >= MIN_N`.
 
-### B4. [Spike] Team net worth at 15:00
+### B4. [Spike] Team net worth at 15:00 (done: passed, `gold_lead_15` added to B3)
 - Inspect the extractor: each event's series state contains team-level `netWorth`. Add a table `team_nw` with `game_id`, `team_id`, `clock_s`, `net_worth`, sampled from the first envelope at or after 600, 900 and 1200 seconds.
 - Report coverage, how many games have both teams at 900 s, and whether the values change over time (not frozen).
 - If coverage is at least 95% and values vary, add `gold_lead_15` (team minus opponent at 900 s) to B3; otherwise leave the kills and towers lead as the early-game measure.

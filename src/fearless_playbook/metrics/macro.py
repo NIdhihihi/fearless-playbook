@@ -3,6 +3,7 @@
 Pure functions on DataFrames. Every metric is a dict that carries its sample size `n`. A median is
 None below MIN_N. Rates divide by every game of the window, so a game where nobody took an
 objective (or two teams took it in the same second) counts as "not first" for both teams.
+The gold lead (B4) counts only games where both teams have a team_nw reading at the 900 s mark.
 """
 from __future__ import annotations
 
@@ -66,6 +67,19 @@ def lead_at(events: pd.DataFrame, tg: pd.DataFrame, kind: str, seconds: int = LE
     return _per_row(counts, tg, "team_id") - _per_row(counts, tg, "opponent_id")
 
 
+def gold_lead_at(team_nw: pd.DataFrame, tg: pd.DataFrame, seconds: int = LEAD_SECONDS) -> pd.Series:
+    """Per team-game row: the team's net worth minus the opponent's at the `seconds` mark.
+
+    The reading is the first envelope at or after the mark (`team_nw.mark`). NaN when either
+    team has no reading.
+    """
+    rows = team_nw[team_nw["mark"] == seconds]
+    worth = dict(zip(zip(rows["game_id"], rows["team_id"]), rows["net_worth"]))
+    sides = [pd.Series([worth.get(key) for key in zip(tg["game_id"], tg[col])], index=tg.index,
+                       dtype=float) for col in ("team_id", "opponent_id")]
+    return sides[0] - sides[1]
+
+
 def _median(values: pd.Series) -> float | None:
     """Median of the non-null values, None below MIN_N."""
     values = values.dropna()
@@ -89,8 +103,11 @@ def _lead_metric(lead: pd.Series) -> dict:
     return {"mean": float(lead.mean()) if len(lead) else None, "median": _median(lead), "n": len(lead)}
 
 
-def macro_metrics(tg: pd.DataFrame, events: pd.DataFrame) -> dict:
-    """All B3 metrics for the given team-game rows (from `team_games`) and their events."""
+def macro_metrics(tg: pd.DataFrame, events: pd.DataFrame, team_nw: pd.DataFrame | None = None) -> dict:
+    """All B3 metrics for the given team-game rows (from `team_games`), their events and their
+    team net worth readings (none given means no gold lead, n = 0)."""
+    if team_nw is None:
+        team_nw = pd.DataFrame(columns=["game_id", "team_id", "net_worth", "mark"])
     out = {f"first_{name}": _first_metric(tg, first_taker(events, kind))
            for name, kind in FIRST_KINDS.items()}
     baron = _first_metric(tg, first_taker(events, "baron"))
@@ -103,10 +120,12 @@ def macro_metrics(tg: pd.DataFrame, events: pd.DataFrame) -> dict:
     out["win_rate"] = _rate(won.sum(), len(won))
     out["kills_lead_15"] = _lead_metric(lead_at(events, tg, "kill"))
     out["towers_lead_15"] = _lead_metric(lead_at(events, tg, "tower"))
+    out["gold_lead_15"] = _lead_metric(gold_lead_at(team_nw, tg).dropna())
     return out
 
 
-def team_macro(games: pd.DataFrame, events: pd.DataFrame, team_id: str, window: str) -> dict:
+def team_macro(games: pd.DataFrame, events: pd.DataFrame, team_id: str, window: str,
+               team_nw: pd.DataFrame | None = None) -> dict:
     """Macro metrics for one team over one window ('all', 'last_20', 'last_10').
 
     An unknown team gives n_games = 0 and null values.
@@ -114,21 +133,23 @@ def team_macro(games: pd.DataFrame, events: pd.DataFrame, team_id: str, window: 
     mine = last_n_games(games, team_id, WINDOWS[window])
     tg = team_games(mine)
     tg = tg[tg["team_id"] == team_id]
-    return {"team_id": str(team_id), "window": window, "n_games": len(mine), **macro_metrics(tg, events)}
+    return {"team_id": str(team_id), "window": window, "n_games": len(mine),
+            **macro_metrics(tg, events, team_nw)}
 
 
-def league_macro(games: pd.DataFrame, events: pd.DataFrame) -> dict:
+def league_macro(games: pd.DataFrame, events: pd.DataFrame, team_nw: pd.DataFrame | None = None) -> dict:
     """Baseline over every team and game. `n_games` counts games; each metric's `n` counts
     team-games (two per game), so a first-objective rate is about 50% by construction."""
     return {"team_id": None, "window": "league", "n_games": len(games),
-            **macro_metrics(team_games(games), events)}
+            **macro_metrics(team_games(games), events, team_nw)}
 
 
-def load_tables(con) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """The games table and the columns of the events table that B3 needs."""
+def load_tables(con) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """The games table and the columns of the events and team_nw tables that B3 needs."""
     games = con.execute("select * from games").df()
     events = con.execute("select game_id, clock_s, kind, team_id from events").df()
-    return games, events
+    team_nw = con.execute("select game_id, team_id, net_worth, mark from team_nw").df()
+    return games, events, team_nw
 
 
 def _line(name: str, metric: dict) -> str:
@@ -156,12 +177,15 @@ def main() -> None:
     path = args.cache or cache_path()
     if not path.exists():
         raise SystemExit(f"No cache at {path}. Run: python -m fearless_playbook.extract")
-    games, events = load_tables(duckdb.connect(str(path), read_only=True))
+    con = duckdb.connect(str(path), read_only=True)
+    if not con.execute("select 1 from information_schema.tables where table_name = 'team_nw'").fetchall():
+        raise SystemExit("The cache has no team_nw table. Rebuild: python -m fearless_playbook.extract")
+    games, events, team_nw = load_tables(con)
     team_id = find_team_id(games, args.team)
     if team_id is None:
         raise SystemExit(f"No team with a name containing {args.team!r}")
-    print_report(team_macro(games, events, team_id, args.window))
-    print_report(league_macro(games, events))
+    print_report(team_macro(games, events, team_id, args.window, team_nw))
+    print_report(league_macro(games, events, team_nw))
 
 
 if __name__ == "__main__":

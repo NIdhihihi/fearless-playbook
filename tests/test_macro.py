@@ -1,7 +1,8 @@
 import pandas as pd
+import pytest
 
-from fearless_playbook.metrics.macro import (first_taker, lead_at, league_macro, print_report,
-                                             team_games, team_macro)
+from fearless_playbook.metrics.macro import (first_taker, gold_lead_at, lead_at, league_macro,
+                                             print_report, team_games, team_macro)
 
 
 def _games(rows: list[tuple]) -> pd.DataFrame:
@@ -50,6 +51,22 @@ def _small_events() -> pd.DataFrame:
         ("g1", "baron", 1500, "T1"), ("g2", "baron", 1700, "X"),
         ("g4", "baron", 1900, "Y"), ("g4", "baron", 2000, "T1"),
     ] + grubs)
+
+
+def _team_nw(rows: list[tuple]) -> pd.DataFrame:
+    """Rows: (game_id, team_id, mark, net_worth); the reading's clock_s is not used by B3."""
+    return pd.DataFrame(rows, columns=["game_id", "team_id", "mark", "net_worth"])
+
+
+def _small_team_nw() -> pd.DataFrame:
+    """Invented gold: g3 has no reading for Y; the 600 s and 1200 s readings must be ignored."""
+    return _team_nw([
+        ("g1", "T1", 900, 9000.0), ("g1", "X", 900, 8000.0),
+        ("g1", "T1", 600, 1.0), ("g1", "X", 600, 99999.0), ("g1", "T1", 1200, 5.0),
+        ("g2", "T1", 900, 7000.0), ("g2", "X", 900, 9000.0),
+        ("g3", "T1", 900, 6000.0),
+        ("g4", "T1", 900, 5500.0), ("g4", "Y", 900, 4000.0),
+    ])
 
 
 def _series(n: int, first_clock: int = 600) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -120,6 +137,36 @@ def test_leads_at_15_minutes_ignore_later_events_and_hide_the_median_when_thin()
     assert out["kills_lead_15"] == {"mean": 0.25, "median": None, "n": 4}
 
 
+def test_gold_lead_at_is_team_minus_opponent_at_the_900_mark_and_nan_without_both():
+    tg = team_games(_games([(1, "T1", "X", None, 1800), (3, "T1", "Y", None, 1900)]))
+    lead = gold_lead_at(_small_team_nw(), tg)
+    lead.index = pd.MultiIndex.from_frame(tg[["game_id", "team_id"]])
+    assert (lead[("g1", "T1")], lead[("g1", "X")]) == (1000.0, -1000.0)
+    assert lead[("g3", "T1")] != lead[("g3", "T1")] and pd.isna(lead[("g3", "Y")])  # g3: Y has no reading
+    assert gold_lead_at(_small_team_nw(), tg, 600).iloc[0] == 1.0 - 99999.0
+
+
+def test_gold_lead_15_counts_only_games_with_both_readings_and_hides_a_thin_median():
+    out = team_macro(_small_games(), _small_events(), "T1", "all", _small_team_nw())
+    # g1 +1000, g2 -2000, g4 +1500; g3 has no opponent reading
+    gold = out["gold_lead_15"]
+    assert gold["n"] == 3 and gold["median"] is None
+    assert gold["mean"] == pytest.approx(500 / 3)
+
+
+def test_gold_lead_median_is_shown_from_min_n():
+    games, events = _series(9)
+    nw = _team_nw([(f"g{i}", team, 900, 1000.0 + (100.0 * i if team == "T1" else 0.0))
+                   for i in range(1, 10) for team in ("T1", "X")])
+    gold = team_macro(games, events, "T1", "all", nw)["gold_lead_15"]
+    assert (gold["mean"], gold["median"], gold["n"]) == (500.0, 500.0, 9)  # leads 100, ..., 900
+
+
+def test_gold_lead_is_empty_without_team_nw():
+    out = team_macro(_small_games(), _small_events(), "T1", "all")
+    assert out["gold_lead_15"] == {"mean": None, "median": None, "n": 0}
+
+
 def test_grubs_per_game_win_rate_and_game_length():
     out = team_macro(_small_games(), _small_events(), "T1", "all")
     assert out["grubs"] == {"value": 1.5, "n": 4}  # 3, 2, 0, 1
@@ -155,6 +202,8 @@ def test_unknown_team_gives_zero_games_and_null_values():
     assert out["first_drake"] == {"value": None, "count": 0, "n": 0, "median_s": None, "n_median": 0}
     assert out["grubs"] == {"value": None, "n": 0}
     assert out["kills_lead_15"] == {"mean": None, "median": None, "n": 0}
+    assert team_macro(_small_games(), _small_events(), "nobody", "all", _small_team_nw())[
+        "gold_lead_15"] == {"mean": None, "median": None, "n": 0}
 
 
 def test_league_baseline_pools_every_team_game():
@@ -166,6 +215,8 @@ def test_league_baseline_pools_every_team_game():
     assert out["win_rate"] == {"value": 0.5, "count": 4, "n": 8}
     assert out["game_length"] == {"median_s": 1900.0, "n": 10}  # each game counted for both teams
     assert out["towers_lead_15"]["mean"] == 0.0  # every lead has an equal and opposite twin
+    gold = league_macro(_small_games(), _small_events(), _small_team_nw())["gold_lead_15"]
+    assert (gold["n"], gold["mean"]) == (6, 0.0)  # g1, g2, g4 counted for both teams
 
 
 def test_print_report_shows_aggregates_but_no_game_ids(capsys):

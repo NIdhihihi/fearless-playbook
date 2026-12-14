@@ -28,3 +28,5 @@
 - Share and fallbacks are null under 5 series (game 1 too); a short pool divides by its real size; real-data runs on Cloud9 Kia, T1 and G2 show 0% at game 1 and a rising share; pytest and check_no_data.sh pass. Next task: B3.
 - B3 done: metrics/macro.py (first drake/herald/tower/kill, grubs, Baron, game length, win rate, kills and towers lead at 15:00) for team windows and league baseline; ties in the same second count for neither team, medians null below 8; 15 new tests, 159 pass
 - B3 verified on real data: Cloud9 Kia 142, T1 108, G2 117 games; league win rate and first-drake rate exactly 0.5; Cloud9 Kia last_20 first-drake 0.75 vs 0.55 overall. Next task: B4 (net worth spike).
+- B4 spike: extractor samples team net worth (games[].teams[].netWorth) at 600/900/1200 s into team_nw; aggregate-only team_nw_report; real run: 100% both-teams coverage, non-zero and changing, gate passed.
+- B4 decision: gold_lead_15 added to macro metrics (team minus opponent at 900 s, median null below 8); kills and towers lead kept alongside. Next task: B5 (stats.py).

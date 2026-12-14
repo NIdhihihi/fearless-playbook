@@ -38,6 +38,7 @@ GRID feeds (.jsonl.zst, local)
 | `series` | Series metadata (event, stage, teams) |
 | `drafts` | Ordered pick and ban actions of kept games with team, champion and `phase` (1 or 2) |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
+| `team_nw` | Team net worth (gold) of kept games: `game_id`, `team_id`, `clock_s`, `net_worth`, `mark` (600, 900 or 1200). One row per team from the first state at or after the mark that has `games[current].teams[].netWorth` (current = highest `sequenceNumber`); `clock_s` is that state's real clock, however late. Player gold is not used |
 | `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `slot`, `champion` (`games[].teams[].players[].character.name` of the series state), `role` (top, jungle, mid, bot, support), `role_method` (`slot_order`, `inferred_series` or `inferred_game`), `role_confidence` (`high`, `medium`, `low`; null for `slot_order`), `role_usable` (boolean, never null: true for `slot_order` rows and for inferred rows with `high` confidence, see below), `role_by_slot` (from roster order: 0 top, 1 jungle, 2 mid, 3 bot, 4 support), `jungle_verified`. `role`, `role_method` and `role_confidence` are null for game-teams that cannot be assigned (fewer than 5 roster rows, or no ordered game-team to learn from) |
 
 **`game_order`.** One global chronological position per kept game (1 = oldest), so a team's window is its
@@ -75,7 +76,7 @@ margin, and only 5 game-teams lie below 3.0.
 | Fearless variant | 0% own-pick and 0% opponent-pick repeats in all 20 events | Hard Fearless: a pick by either team locks that champion for the rest of the series |
 | Roles | Roster slot 1 takes 57% of jungle objectives; other slots 4% to 14%; only 1,402 of 3,394 game-teams have an ordered roster (Checks 10, 11) | Slot order is trusted only for those; other roles are inferred (`roles` table) |
 | Game length | 1,697 games, min 1,312 s, median 1,919 s, max 3,556 s | Final game clock is usable for game length |
-| Net worth | Sampled for 72.6% (minute 10) and 79.0% (minute 15) of team-games, one player at a time | Gold gap dropped from the MVP; team-level gold is a spike (`BACKLOG.md` B4) |
+| Net worth | `events.net_worth` is one player at a time: 72.6% (minute 10) and 79.0% (minute 15) of team-games. Team level (`team_nw`, B4): both teams read at 600, 900 and 1,200 s in 1,697 of 1,697 games (100%), all non-zero; the 900 s value differs from the 600 s value in 100%; 1 game with a reading over 30 s late at 600 s, 0 at 900 s, 1 at 1,200 s | Gate passed (900 s coverage, non-zero and changed all >= 95%; the 95% for the last two was proposed, as BACKLOG gives no number): `gold_lead_15` added to the macro metrics |
 | Teams | 53 teams, 38 with at least 30 games; Cloud9 Kia has 142 games in 53 series | Show all teams, grey out thin ones |
 | Bridge samples | Champions with n >= 8 on both sides: 40 (Cloud9 Kia), 31 (T1), 30 (G2); with n >= 15: 14, 5, 4 | Single-champion splits cannot carry the bridge |
 
@@ -104,6 +105,7 @@ picks 7 to 10 and bans after the sixth pick are phase 2.
 | Objective priority | Share of early objectives taken before the opponent | 8 |
 | Game length, win rate | Median seconds at game end; games won / games with a recorded winner | 8 |
 | Early lead at 15:00 | Team champion kills and towers minus the opponent's, each counted up to `clock_s` 900 (inclusive); mean and median per game, the median null below 8 games | 8 |
+| Gold lead at 15:00 (`gold_lead_15`) | Team net worth minus the opponent's at the 900 s `team_nw` reading (first state at or after 900 s); mean and median per game, the median null below 8 games; only games where both teams have a reading count in `n` | 8 |
 
 Draft metrics (`metrics/draft.py`) are tables of the top 15 rows by count, then champion name. Each row is
 `{champion, count, n_games, rate}`, where `n_games` is the denominator above. Rows under the minimum n are kept

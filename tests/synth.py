@@ -14,6 +14,16 @@ def _state(clock: int, game_seq: int = 1) -> dict:
                                     "clock": {"type": "gameClock", "currentSeconds": clock}}]}
 
 
+def team_state(clock: int, t1: float | None, t2: float | None, game_seq: int = 1) -> dict:
+    """Invented series state with team-level netWorth (None = field absent) and a player decoy."""
+    teams = [{"id": team, "players": [{"id": f"{team}-p", "netWorth": 111}],
+              **({} if value is None else {"netWorth": value})}
+             for team, value in (("T1", t1), ("T2", t2))]
+    state = _state(clock, game_seq)
+    state["games"][0]["teams"] = teams
+    return state
+
+
 def _player_event(t: str, clock: int, player: str, team: str, target: str = "x") -> dict:
     return {"type": t, "actor": {"type": "player", "id": player, "state": {
                 "teamId": team, "side": "blue", "game": {"netWorth": 4000, "position": {"x": 1.0, "y": 2.0}}}},
@@ -51,6 +61,13 @@ def write_feed(path: Path) -> None:
         # a duplicated draft action must not double count
         {"sequenceNumber": 5, "events": [
             _draft("team-banned-character", 1, "ban", "T1", "Tristana")]},
+        # team gold on envelopes without events: 590 is too early, 610/905/1210 are the first at
+        # or after each mark, and the repeats must be ignored
+        {"sequenceNumber": 6, "seriesState": team_state(590, 5000, 4800)},
+        {"sequenceNumber": 7, "seriesState": team_state(610, 6000, 5500)},
+        {"sequenceNumber": 8, "seriesState": team_state(620, 6100, 5600)},
+        {"sequenceNumber": 9, "seriesState": team_state(905, 9000, 10000)},
+        {"sequenceNumber": 10, "seriesState": team_state(1210, 15000, 14000)},
     ]
     with zstandard.open(path, "wt", encoding="utf-8") as fh:
         for env in envs:

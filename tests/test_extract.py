@@ -19,7 +19,7 @@ def test_current_game_picks_highest_sequence():
 def test_parse_feed(tmp_path):
     f = tmp_path / "feed.jsonl.zst"
     write_feed(f)
-    drafts, events, lengths, champions = parse_feed(f, "S1")
+    drafts, events, lengths, champions, team_nw = parse_feed(f, "S1")
 
     assert len(drafts) == 2  # duplicate ban collapsed
     assert {d["champion"] for d in drafts} == {"Tristana", "Yone"}
@@ -34,6 +34,7 @@ def test_parse_feed(tmp_path):
     assert lengths == {GAME: 1886}
     # p9 has no character, so it is left out
     assert champions == {GAME: {"p1": "Vi", "p3": "Azir", "p2": "Ornn"}}
+    assert len(team_nw) == 6  # 3 marks x 2 teams
 
 
 def _draft_rows(game_id: str, picks: int, bans: int) -> list[dict]:
@@ -329,9 +330,11 @@ def test_build_cache_writes_role_columns_and_prints_the_role_report(tmp_path, mo
                "team_id": "T1", "side": "blue", "player_id": "p0", "target_id": "x", "x": 1.0,
                "y": 2.0, "net_worth": 4000}]
     champions = {"g1": {f"p{i}": f"c{i}" for i in range(10)}}
+    team_nw = [{"game_id": g, "team_id": t, "clock_s": 905, "net_worth": 9000.0, "mark": 900}
+               for g in ("g1", "orphan") for t in ("T1", "T2")]
     monkeypatch.setenv("STL_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(extract, "parse_series",
-                        lambda root, todo: (drafts, events, {"g1": 1800}, champions, set()))
+                        lambda root, todo: (drafts, events, {"g1": 1800}, champions, team_nw, set()))
     out = extract.build_cache(out=tmp_path / "cache.duckdb")
     printed = capsys.readouterr().out
     con = duckdb.connect(str(out), read_only=True)
@@ -341,9 +344,12 @@ def test_build_cache_writes_role_columns_and_prints_the_role_report(tmp_path, mo
     assert con.execute("select game_order, event, league, stage from games").fetchall() == [
         (1, "LCK - Spring", "LCK", "Playoffs")]
     assert con.execute("select count(*) from roles").fetchone()[0] == 10
+    assert con.execute("select game_id, team_id, clock_s, net_worth, mark from team_nw order by team_id"
+                       ).fetchall() == [("g1", "T1", 905, 9000.0, 900), ("g1", "T2", 905, 9000.0, 900)]
     assert con.execute("select count(role) from roles").fetchone()[0] == 0  # nothing to learn from
     con.close()
     assert "no ordered game-teams" in printed
     assert "started_at: 1" in printed and "series_id_fallback: 0" in printed
+    assert "team_nw rows kept: 2" in printed
     assert "roles: 2 game-teams, 2 without a role" in printed
     assert "margin distribution: no inferred game-teams" in printed

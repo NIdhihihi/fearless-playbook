@@ -50,6 +50,10 @@ JUNGLE_SLOT = 1
 EARLY_SECONDS = 600
 GAME_TEAM = ["game_id", "team_id"]
 
+# Game-clock seconds (10:00, 15:00, 20:00) at which each team's net worth is sampled (B4 spike).
+NW_MARKS = (600, 900, 1200)
+TEAM_NW_COLUMNS = ["game_id", "team_id", "clock_s", "net_worth", "mark"]
+
 # Where a game's date came from, best first; the last is a proxy, not a date.
 ORDER_SOURCES = ["started_at", "scheduled_start", "series_id_fallback"]
 
@@ -85,17 +89,53 @@ def player_champions(series_state: dict | None) -> dict[str, dict[str, str]]:
     return out
 
 
+def team_networths(series_state: dict | None) -> tuple[str | None, int | None, dict[str, float]]:
+    """(game_id, clock_s, {team_id: netWorth}) of the current game from games[].teams[].netWorth.
+
+    The current game is the one with the highest sequence number. Teams without a netWorth are
+    left out. Player-level netWorth (teams[].players[]) is never read.
+    """
+    game_id, clock = current_game(series_state)
+    if game_id is None or clock is None:
+        return None, None, {}
+    current = max(series_state["games"], key=lambda x: x.get("sequenceNumber") or 0)
+    worth = {str(t["id"]): t["netWorth"] for t in current.get("teams") or []
+             if t.get("id") is not None and t.get("netWorth") is not None}
+    return game_id, int(clock), worth
+
+
+def update_nw_samples(samples: dict[tuple[str, int], list[dict]], state: dict | None) -> None:
+    """Add team net worth rows to samples, keyed by (game_id, mark).
+
+    For each mark, the first state at or after it that carries a team netWorth wins; later states
+    are ignored. The row keeps the real clock_s of that state, however late it is.
+    """
+    game_id, clock, worth = team_networths(state)
+    if not worth:
+        return
+    for mark in NW_MARKS:
+        if clock >= mark and (game_id, mark) not in samples:
+            samples[(game_id, mark)] = [
+                {"game_id": game_id, "team_id": team, "clock_s": clock, "net_worth": value,
+                 "mark": mark} for team, value in worth.items()]
+
+
 def parse_feed(path: Path, series_id: str
-               ) -> tuple[list[dict], list[dict], dict[str, int], dict[str, dict[str, str]]]:
-    """Return (draft rows, event rows, {game_id: length_seconds}, {game_id: {player_id: champion}})."""
+               ) -> tuple[list[dict], list[dict], dict[str, int], dict[str, dict[str, str]],
+                          list[dict]]:
+    """Return (draft rows, event rows, {game_id: length_seconds},
+    {game_id: {player_id: champion}}, team net worth rows)."""
     drafts: dict[tuple, dict] = {}
     events: dict[tuple, dict] = {}
     lengths: dict[str, int] = {}
     champions: dict[str, dict[str, str]] = {}
+    nw_samples: dict[tuple[str, int], list[dict]] = {}
 
     for env in iter_envelopes(path):
         env_seq = env.get("sequenceNumber")
+        update_nw_samples(nw_samples, env.get("seriesState"))
         for e in env.get("events", []):
+            update_nw_samples(nw_samples, e.get("seriesState"))
             t = e.get("type", "")
 
             if t in DRAFT_TYPES:
@@ -153,7 +193,8 @@ def parse_feed(path: Path, series_id: str
                 for gid, players in player_champions(e.get("seriesState")).items():
                     champions.setdefault(gid, {}).update(players)
 
-    return list(drafts.values()), list(events.values()), lengths, champions
+    team_nw = [row for rows in nw_samples.values() for row in rows]
+    return list(drafts.values()), list(events.values()), lengths, champions, team_nw
 
 
 def load_meta(root: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -319,12 +360,14 @@ def clean_rosters(rosters: pd.DataFrame, game_ids: set[str]) -> tuple[pd.DataFra
 
 
 def parse_series(root: Path, todo: pd.DataFrame
-                 ) -> tuple[list[dict], list[dict], dict[str, int], dict[str, dict[str, str]], set[str]]:
-    """Parse every series file in todo; return drafts, events, lengths, champions, skipped ids."""
-    drafts, events, lengths, champions, skipped = [], [], {}, {}, set()
+                 ) -> tuple[list[dict], list[dict], dict[str, int], dict[str, dict[str, str]],
+                            list[dict], set[str]]:
+    """Parse every series file in todo; return drafts, events, lengths, champions, team net worth,
+    skipped ids."""
+    drafts, events, lengths, champions, team_nw, skipped = [], [], {}, {}, [], set()
     for i, row in enumerate(todo.itertuples(index=False), 1):
         try:
-            d, ev, ln, ch = parse_feed(root / row.file, str(row.series_id))
+            d, ev, ln, ch, nw = parse_feed(root / row.file, str(row.series_id))
         except Exception as exc:  # keep going; reported at the end
             print(f"  ! skipped {row.series_id}: {exc}")
             skipped.add(str(row.series_id))
@@ -333,9 +376,10 @@ def parse_series(root: Path, todo: pd.DataFrame
         events += ev
         lengths.update(ln)
         champions.update(ch)
+        team_nw += nw
         if i % 25 == 0 or i == len(todo):
             print(f"  {i}/{len(todo)} series parsed")
-    return drafts, events, lengths, champions, skipped
+    return drafts, events, lengths, champions, team_nw, skipped
 
 
 def write_cache(out: Path, tables: dict[str, pd.DataFrame]) -> None:
@@ -361,6 +405,7 @@ def format_report(tables: dict[str, pd.DataFrame], games_dropped: dict[str, int]
         lines += [f"  {source}: {n}" for source, n in order_sources.items()]
     lines += [f"draft rows kept: {len(tables['drafts'])}",
               f"event rows kept: {len(tables['events'])}",
+              f"team_nw rows kept: {len(tables.get('team_nw', []))}",
               f"roster rows kept: {len(tables['rosters'])}", "roster rows dropped:"]
     lines += [f"  {reason}: {n}" for reason, n in rosters_dropped.items()]
     return "\n".join(lines)
@@ -377,18 +422,21 @@ def build_cache(limit: int | None = None, out: Path | None = None) -> Path:
         todo = todo.head(limit)
     todo_ids = set(todo["series_id"])
 
-    drafts, events, lengths, champions, skipped = parse_series(root, todo)
+    drafts, events, lengths, champions, team_nw, skipped = parse_series(root, todo)
     drafts, events = pd.DataFrame(drafts), pd.DataFrame(events)
+    team_nw = pd.DataFrame(team_nw, columns=TEAM_NW_COLUMNS)
     games, games_dropped = clean_games(games[games["series_id"].isin(todo_ids)], drafts, skipped)
     games, order_sources = add_game_order(games, series)
     games["length_s"] = games["game_id"].map(lengths)
     kept_ids = set(games["game_id"])
     rosters, rosters_dropped = clean_rosters(rosters[rosters["series_id"].isin(todo_ids)], kept_ids)
     events = keep_games(events, kept_ids)
+    team_nw = keep_games(team_nw, kept_ids)
     series = series[series["series_id"].isin(todo_ids)]
     roles, margins = assign_roles(build_roles(rosters, events, champions), games, series)
     tables = {"games": games, "rosters": rosters, "series": series,
-              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": events, "roles": roles}
+              "drafts": add_phase(keep_games(drafts, kept_ids)), "events": events, "roles": roles,
+              "team_nw": team_nw}
 
     out = out or cache_path()
     write_cache(out, tables)
