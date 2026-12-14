@@ -11,7 +11,7 @@ reads only those aggregates. Raw feeds and the local cache never leave the devel
 GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
-   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft metrics built
+   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft and Fearless pool metrics built
    -> snapshot (aggregates) [planned] the only data file that is committed
    -> Streamlit app         [planned] six screens, reads the snapshot
 ```
@@ -84,7 +84,7 @@ with the highest game sequence number at that moment. Some feeds emit only typed
 events, others only a generic dragon event, others both; the extractor merges them into
 one `dragon` kind and keeps the type.
 
-## Metric definitions (draft metrics built, the rest planned)
+## Metric definitions (draft and Fearless pool metrics built, the rest planned)
 
 A game belongs to a team if the team played it. Every rate carries its game count.
 Each draft action has a `phase`, set from its position relative to the picks, not from a ban
@@ -98,7 +98,7 @@ picks 7 to 10 and bans after the sixth pick are phase 2.
 | Pick rate | Games where the team picked X / games played; by side: / games played on that side | 8 |
 | First-pick share | Share of games where the team's first pick (lowest `seq`) was X | 8 |
 | Player pool | Per player: games and pick counts per champion, from `roles` (games the player played for the team); `role` only when `role_usable` | 8 per player |
-| Pool collapse | For Game n, share of the team's Game-1 top-10 picks already used earlier in the series | 5 series per game number |
+| Pool collapse | For game n, the share of the team's usual picks (its ten most picked champions in the window) that are locked at the start of game n (picked by either team in games 1 to n-1 of the series); a share needs at least 5 usable series that reached game n, and a window needs at least 5 games for usual picks. Game n of a series is usable only if every game number 1 to n-1 of that series is among the kept games | 5 series per game number |
 | First drake, herald, tower, grub, Baron | Median game-clock second of the team's first such kill, and how often they take it first | 8 |
 | Objective priority | Share of early objectives taken before the opponent | 8 |
 | Game length | Median seconds at game end | 8 |

@@ -24,3 +24,5 @@
 - Aggregate-only CLI added (python -m fearless_playbook.metrics.draft --team ... --window ...). Cloud9 Kia all-window output checked on real data: 142 games (69 blue, 73 red), player and pick counts consistent. 14 new tests, 124 pass.
 - Re-ran checks: totals reconcile (1,697 games, 3,394 game-teams) and Check 11 still passes (team 97.4%, jungle 98.9%). Kept HIGH_MARGIN 3.0 and MEDIUM_MARGIN 1.0; the suggested 1.43 is the minimum held-out margin, not evidence.
 - Docs: ARCHITECTURE.md metric rows and status labels, README.md status and usage, .junie/AGENTS.md layout, BACKLOG.md and TASKS.md ticked. Not yet checked on real data: T1 and G2 Esports. Next task: B2 (Fearless pool collapse, metrics/fearless.py).
+- B2 done: metrics/fearless.py plus shared metrics/pool.py (usual picks, gap rule, locked champions); usual picks come from the window, and games after a missing game number are excluded.
+- Share and fallbacks are null under 5 series (game 1 too); a short pool divides by its real size; real-data runs on Cloud9 Kia, T1 and G2 show 0% at game 1 and a rising share; pytest and check_no_data.sh pass. Next task: B3.

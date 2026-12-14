@@ -53,7 +53,7 @@ For each team and window:
 - Return top 15 per table sorted by count, each row `{champion, count, n_games, rate}`.
 - Done when: tests check one hand-computed team; the output for Cloud9 Kia `all` looks plausible against its real drafts.
 
-### B2. Fearless pool collapse: `metrics/fearless.py`
+### B2. Fearless pool collapse: `metrics/fearless.py` (done)
 For each team and window, for game numbers 1 to 5:
 - `series_n`: series that reached that game.
 - `locked_share_of_usual`: mean over those games of (locked usual picks / `TOP_K`). Usual picks come from the window.
