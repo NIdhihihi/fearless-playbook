@@ -12,7 +12,7 @@ GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
    -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label) built
-   -> snapshot (aggregates) [planned] the only data file that is committed
+   -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
    -> Streamlit app         [planned] six screens, reads the snapshot
 ```
 
@@ -158,6 +158,25 @@ A Suggestive result with at least 15 games on each side and an interval that inc
 
 The tool reports associations, not causes. Opponent strength, patch and side can
 confound a difference, so each card states `n`, the interval and the league baseline.
+
+## Snapshot (built)
+
+`python -m fearless_playbook.snapshot [--cache PATH] [--out DIR]` (`snapshot.py`) reads the cache once, runs the
+existing draft, Fearless pool, macro and bridge functions for every team and window, and writes strict,
+sorted-key JSON (default folder `snapshot/`, or `FP_SNAPSHOT`). It adds no metric logic.
+
+| File | Contents |
+|---|---|
+| `manifest.json` | `built_on` (date only), `software_version`, `windows`, `counts` (teams, games), `teams` (`team_id`, `team_name`, `n_games`) |
+| `league.json` | `macro` (league baseline) and `bridge` per window |
+| `teams/<team_id>.json` | `team_id`, `team_name`, and per window (`all`, `last_20`, `last_10`) the blocks `draft`, `fearless`, `macro`, `bridge`, exactly as the metric functions return them |
+
+Privacy rule: only aggregates with their `n`; no game or series ids, timestamps, events or per-game rows. The draft
+`players` table is left out (it is keyed by raw player ids and the cache has no names). `team_id` is the one id kept,
+as the key and file name. `check_snapshot` runs after every build and removes the files it just wrote if it finds a
+forbidden key (`game_id`, `series_id`, `seq`, `player_id`, `started_at`, ...), a date-like value other than
+`built_on`, a list of more than 10 plain values, a non-JSON file, or a total size over 15 MB. Rebuilding replaces
+the old `teams/*.json`, so a team that disappears leaves no stale file.
 
 ## Licensing guardrails
 

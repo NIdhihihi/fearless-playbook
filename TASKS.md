@@ -22,7 +22,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 
 ## Week 2 (Dec 15 to 21): draft layer. Gate: draft screens on real aggregates
 
-- [ ] Aggregate snapshot builder
+- [x] Aggregate snapshot builder
 - [ ] Opponent setup screen
 - [ ] Draft tendencies screen
 - [ ] Fearless pool collapse screen and tests on Bo3 and Bo5

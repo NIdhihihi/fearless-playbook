@@ -15,3 +15,9 @@ def cache_path() -> Path:
     """Local DuckDB cache (git-ignored). Set FP_CACHE to relocate it."""
     default = Path(__file__).resolve().parents[2] / "cache" / "fp.duckdb"
     return Path(os.environ.get("FP_CACHE", default)).expanduser()
+
+
+def snapshot_dir() -> Path:
+    """Folder of committed aggregate JSON files read by the app. Set FP_SNAPSHOT to relocate it."""
+    default = Path(__file__).resolve().parents[2] / "snapshot"
+    return Path(os.environ.get("FP_SNAPSHOT", default)).expanduser()

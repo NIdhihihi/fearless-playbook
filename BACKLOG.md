@@ -89,7 +89,7 @@ For each team and window:
 - Each result: `condition`, `outcome`, `value_a`, `value_b`, `n_a`, `n_b`, `diff`, `ci_low`, `ci_high`, `label`, `league_diff` (same definition computed over all teams, each team classified by its own usual picks).
 - Done when: tests with invented games; every result includes the league baseline; a run for Cloud9 Kia, T1 and G2 prints at least one `strong` or `suggestive` result per team (or an honest `not_enough_data`).
 
-### B7. Snapshot builder: `snapshot.py`
+### B7. Snapshot builder: `snapshot.py` (done)
 - Command: `python -m fearless_playbook.snapshot` writes `snapshot/manifest.json` (build date, windows, counts, software version), `snapshot/league.json` and `snapshot/teams/<team_id>.json` containing B1, B2, B3 and B6 for each window.
 - No `game_id`, `series_id`, timestamps, event lists or per-game rows anywhere.
 - Done when: a test scans every snapshot file and fails if it finds an id-like string or a per-game list; total size is under 15 MB; `scripts/check_no_data.sh` still passes with the snapshot committed (`.json` is allowed).
@@ -112,6 +112,7 @@ Reads only `snapshot/`. No access to the cache.
 
 ### C3. Draft tendencies page
 - Top bans by phase 1 and 2, top picks by side toggle, first-pick share, per-player pool table (player name, top champions with counts, role if usable).
+- The snapshot leaves out the `players` table (the cache has player ids but no names); decide how to get names before building the per-player table.
 - Every number shows `n`; rows under `MIN_N` are grey.
 - Done when: page renders for Cloud9 Kia, a small team and a team with no data.
 
