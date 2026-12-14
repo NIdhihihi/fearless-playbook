@@ -9,7 +9,8 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 
 > **Status:** the data pipeline is done: extractor, cleaning, roles, game order, data checks
 > and tests, the draft, Fearless pool, macro and bridge metrics, the statistics helpers (`stats.py`)
-> and the snapshot builder (`snapshot.py`). The Streamlit app is next (see `BACKLOG.md` and `TASKS.md`).
+> and the snapshot builder (`snapshot.py`). The Streamlit app skeleton is built (sidebar, shared components,
+> placeholder pages); the page content is next (see `BACKLOG.md` and `TASKS.md`).
 
 ## What it does (target)
 
@@ -37,7 +38,7 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 
 ```bash
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
+pip install -e ".[dev,app]"                           # `app` adds Streamlit and Plotly
 cp .env.example .env                                  # then edit if your paths differ
 bash scripts/install_hooks.sh                         # blocks commits that contain data
 ```
@@ -59,6 +60,7 @@ python -m fearless_playbook.extract --limit 5   # quick smoke test
 python -m fearless_playbook.extract             # full build into a local DuckDB cache
 python -m fearless_playbook.checks --teams "Cloud9 Kia" "T1" "G2 Esports"
 python -m fearless_playbook.metrics.draft --team "Cloud9 Kia" --window all   # draft aggregates
+streamlit run app/Home.py                       # the app; reads only the committed snapshot/ folder
 pytest
 ```
 

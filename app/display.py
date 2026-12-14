@@ -1,0 +1,170 @@
+"""Display helpers: number formatting, badge names and plain-language bridge text. No Streamlit import.
+
+Nothing here computes a metric. It only formats what the snapshot holds. The one transformation is
+direction: the snapshot compares group `a` minus group `b`; the app tells the story from the
+reference group to the situation in the "When ..." clause (see `bridge_view`).
+"""
+from __future__ import annotations
+
+from fearless_playbook.constants import MIN_N, OUTCOMES, STRONG_N
+from fearless_playbook.metrics.bridge import LOW_DENIAL_MAX
+
+NO_DATA = "Not enough data"
+MINUS = "\u2212"
+
+# How each outcome is shown: a rate (share of games), seconds, or a lead at 15:00.
+OUTCOME_KIND = {"first_drake": "rate", "first_drake_time": "seconds", "first_tower": "rate",
+                "first_tower_time": "seconds", "kills_lead_15": "kills", "towers_lead_15": "towers",
+                "gold_lead_15": "gold", "game_length": "seconds", "win_rate": "rate"}
+OUTCOME_TEXT = {"first_drake": "how often they take the first drake",
+                "first_drake_time": "the median time to their first drake",
+                "first_tower": "how often they take the first tower",
+                "first_tower_time": "the median time to their first tower",
+                "kills_lead_15": "their median kill lead at 15:00",
+                "towers_lead_15": "their median tower lead at 15:00",
+                "gold_lead_15": "their median gold lead at 15:00",
+                "game_length": "the median game length",
+                "win_rate": "their win rate"}
+CAPTIONS = {"rate": "of games", "seconds": "min:sec", "kills": "kill lead at 15:00",
+            "towers": "tower lead at 15:00", "gold": "gold lead at 15:00"}
+BADGES = {"strong": "Strong", "suggestive": "Suggestive", "no_clear_difference": "No clear difference",
+          "not_enough_data": NO_DATA}
+
+assert set(OUTCOME_KIND) == set(OUTCOMES) == set(OUTCOME_TEXT), "outcome maps must cover OUTCOMES"
+
+
+def is_thin(n: int | None) -> bool:
+    """True when the sample is too small to read as an insight (fewer than MIN_N games)."""
+    return n is None or n < MIN_N
+
+
+def n_text(n: int) -> str:
+    return f"in {n} game" + ("" if n == 1 else "s")
+
+
+def _signed(text: str, value: float) -> str:
+    if value > 0:
+        return "+" + text
+    return MINUS + text if value < 0 else text
+
+
+def _clock(seconds: float) -> str:
+    total = int(round(abs(seconds)))
+    return f"{total // 60}:{total % 60:02d}"
+
+
+def _plain(value: float) -> str:
+    return f"{abs(value):.1f}".removesuffix(".0")
+
+
+def format_value(value: float | None, kind: str) -> str:
+    """A value as the coach reads it: 62%, 7:30, +2 kills, +1,250 gold. None gives 'Not enough data'.
+
+    A kind that is not one of rate, seconds, kills, towers, gold is shown as a plain number plus the kind.
+    """
+    if value is None:
+        return NO_DATA
+    if kind == "rate":
+        return f"{value * 100:.0f}%"
+    if kind == "seconds":
+        return _signed(_clock(value), value) if value < 0 else _clock(value)
+    if kind in ("kills", "towers"):
+        return _signed(_plain(value), round(value, 1)) + f" {kind}"
+    if kind == "gold":
+        return _signed(f"{abs(value):,.0f}", round(value)) + " gold"
+    return f"{value:g} {kind}".strip()
+
+
+def format_change(value: float | None, kind: str) -> str:
+    """A signed difference: +12 pts (rates), +0:25 (times), +1 kills. None gives 'Not enough data'."""
+    if value is None:
+        return NO_DATA
+    if kind == "rate":
+        return _signed(f"{abs(value) * 100:.0f}", round(value * 100)) + " pts"
+    if kind == "seconds":
+        return _signed(_clock(value), round(value))
+    return format_value(value, kind)
+
+
+def format_interval(low: float | None, high: float | None, kind: str) -> str:
+    if low is None or high is None:
+        return "no interval"
+    return f"95% interval {format_change(low, kind)} to {format_change(high, kind)}"
+
+
+def badge_key(label: str, n_a: int | None = None, n_b: int | None = None,
+              ci_low: float | None = None, ci_high: float | None = None) -> str:
+    """strong, suggestive, no_clear_difference or not_enough_data. The label is never recomputed.
+
+    A `suggestive` label with at least STRONG_N games on each side and an interval that includes
+    zero is shown as `no_clear_difference` (ARCHITECTURE.md label rule). A missing interval does not.
+    """
+    if label == "suggestive" and n_a is not None and n_b is not None \
+            and n_a >= STRONG_N and n_b >= STRONG_N \
+            and ci_low is not None and ci_high is not None and ci_low <= 0 <= ci_high:
+        return "no_clear_difference"
+    return label if label in BADGES else "not_enough_data"
+
+
+def badge_text(key: str) -> str:
+    return BADGES[key]
+
+
+def badge_tooltip(key: str) -> str:
+    return {"strong": f"At least {STRONG_N} games on each side and the 95% interval excludes zero. "
+                      "An association, not a cause.",
+            "suggestive": f"At least {MIN_N} games on each side, but not enough to call it strong: "
+                          f"fewer than {STRONG_N} games on a side, or an interval that includes zero.",
+            "no_clear_difference": f"At least {STRONG_N} games on each side, and the interval includes zero: "
+                                   "the data show no clear difference.",
+            "not_enough_data": f"Fewer than {MIN_N} games on a side, so no claim is made."}[key]
+
+
+def outcome_text(outcome: str) -> str:
+    return OUTCOME_TEXT[outcome]
+
+
+def condition_text(condition: str, champion: str | None = None) -> str:
+    """The "When ..." clause: the situation that group `b` is in (group `a` for a champion card)."""
+    texts = {"denial": f"{LOW_DENIAL_MAX + 1} or more of their usual picks are locked",
+             "game_number": "the series reaches Game 2 or later",
+             "side": "they play red side",
+             "champion": f"they pick {champion}"}
+    return texts[condition]
+
+
+def bridge_view(result: dict) -> dict:
+    """A bridge result told from the reference group to the "When ..." group.
+
+    The snapshot stores a minus b. Denial: low minus high; Game 1 minus Game 2+; blue minus red, so the
+    story runs a to b and the change is b minus a (the signs are flipped). A champion card is with minus
+    without, so it runs b to a and the signs are kept. `league_change` is the same for the league.
+    """
+    forward = result["condition"] != "champion"
+    sign = -1 if forward else 1
+    flip = (lambda x: None if x is None else sign * x)
+    low, high = flip(result["ci_low"]), flip(result["ci_high"])
+    if forward:
+        low, high = high, low  # negating swaps which bound is the lower one
+    start, end = ("a", "b") if forward else ("b", "a")
+    return {"from_value": result[f"value_{start}"], "to_value": result[f"value_{end}"],
+            "n_from": result[f"n_{start}"], "n_to": result[f"n_{end}"],
+            "change": flip(result["diff"]), "ci_low": low, "ci_high": high,
+            "league_change": flip(result.get("league_diff")),
+            "condition": condition_text(result["condition"], result.get("champion"))}
+
+
+def bridge_sentence(result: dict) -> str:
+    """'When [condition], [outcome] moves from X to Y (n = a vs b)'; counts only when a side is thin.
+
+    n is shown in the order of the sentence (from-group first). With fewer than MIN_N games on a side
+    the result has no values, so only the counts are given and no claim.
+    """
+    view = bridge_view(result)
+    counts = f"n = {view['n_from']} vs {view['n_to']}"
+    if result["label"] == "not_enough_data" or view["from_value"] is None or view["to_value"] is None:
+        return (f"When {view['condition']}: {NO_DATA.lower()} to compare {outcome_text(result['outcome'])} "
+                f"({counts}; each side needs at least {MIN_N} games).")
+    kind = OUTCOME_KIND[result["outcome"]]
+    return (f"When {view['condition']}, {outcome_text(result['outcome'])} moves from "
+            f"{format_value(view['from_value'], kind)} to {format_value(view['to_value'], kind)} ({counts}).")

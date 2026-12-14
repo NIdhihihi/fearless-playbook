@@ -1,0 +1,114 @@
+"""App display helpers: formatting, badge names and the plain-language bridge text (invented numbers)."""
+import pytest
+
+from display import (MINUS, NO_DATA, OUTCOME_KIND, badge_key, badge_tooltip, bridge_sentence,
+                     bridge_view, condition_text, format_change, format_interval, format_value,
+                     is_thin, n_text, outcome_text)
+from fearless_playbook.constants import OUTCOMES
+
+
+def result(**changes) -> dict:
+    base = {"condition": "denial", "outcome": "first_drake", "value_a": 0.6, "value_b": 0.4,
+            "n_a": 20, "n_b": 15, "diff": 0.2, "ci_low": 0.05, "ci_high": 0.35,
+            "label": "strong", "league_diff": 0.1}
+    return {**base, **changes}
+
+
+@pytest.mark.parametrize("n, thin", [(None, True), (0, True), (7, True), (8, False), (15, False)])
+def test_is_thin(n, thin):
+    assert is_thin(n) is thin
+
+
+def test_n_text_pluralises():
+    assert n_text(18) == "in 18 games"
+    assert n_text(1) == "in 1 game"
+
+
+@pytest.mark.parametrize("value, kind, text", [
+    (0.6, "rate", "60%"), (0.0, "rate", "0%"), (450, "seconds", "7:30"), (65, "seconds", "1:05"),
+    (2, "kills", "+2 kills"), (1.5, "towers", "+1.5 towers"), (-0.5, "kills", f"{MINUS}0.5 kills"),
+    (0, "kills", "0 kills"), (1250, "gold", "+1,250 gold"), (-300, "gold", f"{MINUS}300 gold"),
+    (None, "rate", NO_DATA), (None, "gold", NO_DATA)])
+def test_format_value(value, kind, text):
+    assert format_value(value, kind) == text
+
+
+@pytest.mark.parametrize("value, kind, text", [
+    (0.12, "rate", "+12 pts"), (-0.05, "rate", f"{MINUS}5 pts"), (25, "seconds", "+0:25"),
+    (-65, "seconds", f"{MINUS}1:05"), (3, "kills", "+3 kills"), (None, "seconds", NO_DATA)])
+def test_format_change(value, kind, text):
+    assert format_change(value, kind) == text
+
+
+def test_format_interval():
+    assert format_interval(0.05, 0.35, "rate") == "95% interval +5 pts to +35 pts"
+    assert format_interval(None, None, "rate") == "no interval"
+
+
+@pytest.mark.parametrize("args, key", [
+    (("not_enough_data", 3, 20, None, None), "not_enough_data"),
+    (("suggestive", 8, 14, 0.1, 0.4), "suggestive"),
+    (("suggestive", 15, 14, -0.1, 0.4), "suggestive"),
+    (("suggestive", 15, 15, -0.1, 0.4), "no_clear_difference"),
+    (("suggestive", 40, 40, 0.0, 0.4), "no_clear_difference"),
+    (("suggestive", 40, 40, None, None), "suggestive"),
+    (("suggestive", None, None, None, None), "suggestive"),
+    (("strong", 20, 20, 0.1, 0.4), "strong"),
+    (("surprise", 20, 20, 0.1, 0.4), "not_enough_data")])
+def test_badge_key(args, key):
+    assert badge_key(*args) == key
+
+
+def test_badge_tooltips_name_the_thresholds():
+    assert "15" in badge_tooltip("strong") and "8" in badge_tooltip("not_enough_data")
+    assert all(badge_tooltip(key) for key in ("strong", "suggestive", "no_clear_difference", "not_enough_data"))
+
+
+def test_every_outcome_has_a_kind_and_text():
+    assert set(OUTCOME_KIND) == set(OUTCOMES)
+    assert all(outcome_text(outcome) for outcome in OUTCOMES)
+
+
+def test_denial_story_runs_low_to_high_with_signs_flipped():
+    view = bridge_view(result())
+    assert (view["from_value"], view["to_value"], view["n_from"], view["n_to"]) == (0.6, 0.4, 20, 15)
+    assert view["change"] == pytest.approx(-0.2)
+    assert (view["ci_low"], view["ci_high"]) == (pytest.approx(-0.35), pytest.approx(-0.05))
+    assert view["league_change"] == pytest.approx(-0.1)
+    assert bridge_sentence(result()) == ("When 2 or more of their usual picks are locked, how often they "
+                                         "take the first drake moves from 60% to 40% (n = 20 vs 15).")
+
+
+def test_game_number_and_side_sentences():
+    game = bridge_sentence(result(condition="game_number", outcome="game_length", value_a=1800, value_b=1900))
+    assert game == ("When the series reaches Game 2 or later, the median game length moves from "
+                    "30:00 to 31:40 (n = 20 vs 15).")
+    side = bridge_sentence(result(condition="side", outcome="win_rate", value_a=0.5, value_b=0.7))
+    assert side == "When they play red side, their win rate moves from 50% to 70% (n = 20 vs 15)."
+
+
+def test_lead_outcome_sentence_uses_signed_units():
+    text = bridge_sentence(result(outcome="gold_lead_15", value_a=500, value_b=-250))
+    assert "moves from +500 gold to " + MINUS + "250 gold" in text
+
+
+def test_champion_card_runs_without_to_with():
+    card = result(condition="champion", champion="Ahri", value_a=0.7, value_b=0.5, n_a=10, n_b=12,
+                  diff=0.2, ci_low=0.0, ci_high=0.4, label="suggestive", league_diff=None, exploratory=True)
+    view = bridge_view(card)
+    assert (view["from_value"], view["to_value"], view["n_from"], view["n_to"]) == (0.5, 0.7, 12, 10)
+    assert (view["change"], view["ci_low"], view["ci_high"]) == (0.2, 0.0, 0.4)
+    assert view["league_change"] is None
+    assert condition_text("champion", "Ahri") == "they pick Ahri"
+    assert bridge_sentence(card) == ("When they pick Ahri, how often they take the first drake moves "
+                                     "from 50% to 70% (n = 12 vs 10).")
+
+
+def test_not_enough_data_gives_counts_and_no_claim():
+    thin = result(value_a=None, value_b=None, diff=None, ci_low=None, ci_high=None, n_a=3, n_b=20,
+                  label="not_enough_data")
+    text = bridge_sentence(thin)
+    assert "n = 3 vs 20" in text and "moves from" not in text and "%" not in text
+    view = bridge_view(thin)
+    assert view["change"] is None and view["ci_low"] is None and view["ci_high"] is None
+    assert view["league_change"] == pytest.approx(-0.1)  # the league baseline is still known

@@ -1,0 +1,190 @@
+"""Streamlit layer: shared components and the sidebar. Formatting and wording live in display.py."""
+from __future__ import annotations
+
+import html
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+import streamlit as st
+
+import display as d
+import snapshot_loader as loader
+from fearless_playbook.config import snapshot_dir
+from fearless_playbook.windows import WINDOWS
+
+CSS_PATH = Path(__file__).with_name("style.css")
+TEAM_KEY, WINDOW_KEY = "selected_team", "selected_window"
+WINDOW_LABELS = {"all": "All games", "last_20": "Last 20 games", "last_10": "Last 10 games"}
+
+
+@dataclass(frozen=True)
+class Selection:
+    team_id: str
+    window: str  # 'all' | 'last_20' | 'last_10'
+
+
+# Snapshot access. The folder is an argument so the cache is per folder; each file loads once per session.
+@st.cache_data(show_spinner=False)
+def _manifest(root: str) -> dict:
+    return loader.load_manifest(root)
+
+
+@st.cache_data(show_spinner=False)
+def _league(root: str) -> dict:
+    return loader.load_league(root)
+
+
+@st.cache_data(show_spinner=False)
+def _team(root: str, team_id: str) -> dict:
+    return loader.load_team(root, team_id)
+
+
+def manifest() -> dict:
+    return _manifest(str(snapshot_dir()))
+
+
+def league() -> dict:
+    return _league(str(snapshot_dir()))
+
+
+def team(team_id: str) -> dict:
+    return _team(str(snapshot_dir()), team_id)
+
+
+def snapshot_problem() -> str | None:
+    """Why the app has nothing to show (missing folder or no teams), or None when it is usable."""
+    try:
+        if not manifest().get("teams"):
+            return "The snapshot has no teams. Rebuild it with: python -m fearless_playbook.snapshot"
+    except loader.SnapshotError as error:
+        return (f"{error}. Build the snapshot with: python -m fearless_playbook.snapshot "
+                "(or set FP_SNAPSHOT to its folder).")
+    return None
+
+
+@lru_cache(maxsize=1)
+def _css() -> str:
+    return CSS_PATH.read_text(encoding="utf-8")
+
+
+def inject_css() -> None:
+    st.markdown(f"<style>{_css()}</style>", unsafe_allow_html=True)
+
+
+def _html(markup: str) -> None:
+    st.markdown(markup, unsafe_allow_html=True)  # markup is one block with no blank lines
+
+
+def _e(text: str) -> str:
+    return html.escape(text, quote=True)
+
+
+def empty_state(message: str) -> None:
+    """Says that there is nothing to show and what to change (the message names the filter)."""
+    _html(f'<div class="fp-empty"><strong>Nothing to show</strong><br>{_e(message)}</div>')
+
+
+def thin_sample(value: str, n: int) -> None:
+    """A grey value with a note. A thin sample is never highlighted and never a recommendation."""
+    _html(f'<div class="fp-card fp-thin"><div class="fp-value">{_e(value)}</div>'
+          f'<div class="fp-n">{_e(d.n_text(n))}</div>'
+          f'<div class="fp-note">Under {d.MIN_N} games: shown for reference, not as an insight.</div></div>')
+
+
+def metric_card(value: float | None, unit: str, n: int, baseline: float | None = None) -> None:
+    """Big value, its unit, the game count and the league baseline marker.
+
+    `unit` is a display kind: rate, seconds, kills, towers or gold (see display.format_value).
+    """
+    shown = d.format_value(value, unit)
+    if value is not None and d.is_thin(n):
+        thin_sample(shown, n)
+        return
+    thin = ' fp-thin' if value is None else ""
+    caption = "" if value is None else f'<div class="fp-caption">{_e(d.CAPTIONS.get(unit, unit))}</div>'
+    base = ("" if baseline is None
+            else f'<div class="fp-baseline">League: {_e(d.format_value(baseline, unit))}</div>')
+    _html(f'<div class="fp-card{thin}"><div class="fp-value">{_e(shown)}</div>{caption}'
+          f'<div class="fp-n">{_e(d.n_text(n))}</div>{base}</div>')
+
+
+def _badge_html(key: str) -> str:
+    return (f'<span class="fp-badge fp-badge-{key}" title="{_e(d.badge_tooltip(key))}" '
+            f'aria-label="{_e(d.badge_text(key) + ": " + d.badge_tooltip(key))}">{_e(d.badge_text(key))}</span>')
+
+
+def confidence_badge(label: str, n_a: int | None = None, n_b: int | None = None,
+                     ci_low: float | None = None, ci_high: float | None = None) -> None:
+    """Strong, Suggestive, No clear difference or Not enough data, with the rule as a tooltip.
+
+    The counts and interval are only used to show `No clear difference`.
+    """
+    _html(_badge_html(d.badge_key(label, n_a, n_b, ci_low, ci_high)))
+
+
+def bridge_card(result: dict) -> None:
+    """One bridge result: the sentence, interval, league baseline, badge and the association footer.
+
+    A not_enough_data result shows only the sentence with its counts and the badge: no claim.
+    """
+    key = d.badge_key(result["label"], result["n_a"], result["n_b"], result["ci_low"], result["ci_high"])
+    tags = _badge_html(key) + ('<span class="fp-badge fp-tag">Exploratory</span>' if result.get("exploratory") else "")
+    parts = [f'<div class="fp-card">{tags}<div class="fp-sentence">{_e(d.bridge_sentence(result))}</div>']
+    if key != "not_enough_data":
+        view, kind = d.bridge_view(result), d.OUTCOME_KIND[result["outcome"]]
+        parts.append(f'<div class="fp-line">Change: {_e(d.format_change(view["change"], kind))} '
+                     f'({_e(d.format_interval(view["ci_low"], view["ci_high"], kind))})</div>')
+        if result.get("interval_degenerate"):
+            parts.append('<div class="fp-line">The interval is a single value, so it says little.</div>')
+        if view["league_change"] is not None:
+            parts.append('<div class="fp-baseline">League change for the same split: '
+                         f'{_e(d.format_change(view["league_change"], kind))}</div>')
+        if result.get("exploratory") and result.get("n_comparisons"):
+            parts.append(f'<div class="fp-line">One of {int(result["n_comparisons"])} comparisons made for '
+                         'this team, so some differences appear by chance.</div>')
+        parts.append('<div class="fp-footer">Association, not cause. '
+                     f'Compared in {view["n_from"]} and {view["n_to"]} games.</div>')
+    _html("".join(parts) + "</div>")
+
+
+def render_sidebar() -> Selection | None:
+    """Team and window selectors with fixed keys, so the choice follows the user across pages.
+
+    Returns None when the snapshot is missing or has no teams (see snapshot_problem).
+    """
+    for key in (TEAM_KEY, WINDOW_KEY):  # Streamlit drops widget state that a page did not render
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+    st.sidebar.markdown("### Opponent")
+    if snapshot_problem() is not None:
+        st.sidebar.caption("No snapshot loaded.")
+        return None
+    data = manifest()
+    options = loader.team_options(data)
+    labels = {option["team_id"]: option["label"] for option in options}
+    if st.session_state.get(TEAM_KEY) not in labels:
+        st.session_state[TEAM_KEY] = loader.default_team_id(data)
+    st.session_state.setdefault(WINDOW_KEY, "all")
+    team_id = st.sidebar.selectbox("Team (type to search)", list(labels), format_func=labels.get, key=TEAM_KEY)
+    window = st.sidebar.radio("Window", list(WINDOWS), format_func=WINDOW_LABELS.get, key=WINDOW_KEY)
+    st.sidebar.caption(f"Data snapshot built {data.get('built_on', 'unknown')}.")
+    return Selection(team_id, window)
+
+
+def start_page(title: str, subtitle: str | None = None) -> Selection:
+    """Common top of every page: config, CSS, sidebar and heading. Stops the page when there is no data.
+
+    The title is the coach question of the screen; the caption names the selected team and window.
+    """
+    st.set_page_config(page_title=f"{title} | Fearless Playbook", layout="wide")
+    inject_css()
+    selection = render_sidebar()
+    st.title(title)
+    if selection is None:
+        empty_state(snapshot_problem() or "Pick a team in the sidebar.")
+        st.stop()
+    labels = {option["team_id"]: option["label"] for option in loader.team_options(manifest())}
+    st.caption(" | ".join(part for part in (subtitle, labels[selection.team_id],
+                                            WINDOW_LABELS[selection.window]) if part))
+    return selection

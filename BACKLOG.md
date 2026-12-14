@@ -100,7 +100,7 @@ For each team and window:
 
 Reads only `snapshot/`. No access to the cache.
 
-### C1. Skeleton and shared components
+### C1. Skeleton and shared components (done)
 - `app/Home.py` with multipage files for each screen, `.streamlit/config.toml` theme from `DESIGN.md`, a cached snapshot loader.
 - Sidebar on every page: team (searchable, shows games), window (`all`, `last_20`, `last_10`).
 - Components in `app/components.py`: `metric_card(value, unit, n, baseline)`, `confidence_badge(label)`, `thin_sample(value, n)` (grey), `bridge_card(result)`, `empty_state(message)`.
