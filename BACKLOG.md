@@ -80,12 +80,12 @@ For each team and window, plus a league baseline (all teams, all games):
 - `label(n1, n2, ci_low, ci_high)` returns `strong`, `suggestive` or `not_enough_data` using the rules in `ARCHITECTURE.md`.
 - Done when: tests compare against hand-calculated values and cover n below 8, between 8 and 14, and 15 or more.
 
-### B6. The bridge: `metrics/bridge.py`
+### B6. The bridge: `metrics/bridge.py` (done)
 For each team and window:
 1. **Fearless denial (primary).** Use only games with `game_number >= 2` (game 1 is always denial 0, which would confuse the effect with game number). Split into `low` (0 or 1 usual picks locked) and `high` (2 or more). If either side has fewer than `MIN_N` games, return `not_enough_data` and the counts.
 2. **Game 1 vs Game 2+.** **Side:** blue vs red.
 3. **Exploratory champion cards.** For each of the team's usual picks: games with the champion vs without. Outcomes per comparison: first-drake rate, win rate, game length median. These get label at most `suggestive` plus `exploratory = true`, and the result carries `n_comparisons`.
-- Outcomes for conditions 1 and 2: first-drake rate, median first-drake time, first-tower rate, kills and towers lead at 15:00 (or gold lead if B4 passed), game length median, win rate.
+- Outcomes for conditions 1 and 2 (`OUTCOMES` in `constants.py`): first-drake rate, median first-drake time, first-tower rate, median first-tower time, kills, towers and gold lead at 15:00 (B4 passed), game length median, win rate. Lead outcomes use the median per-game lead and also carry `share_zero_a`, `share_zero_b` and `interval_degenerate`.
 - Each result: `condition`, `outcome`, `value_a`, `value_b`, `n_a`, `n_b`, `diff`, `ci_low`, `ci_high`, `label`, `league_diff` (same definition computed over all teams, each team classified by its own usual picks).
 - Done when: tests with invented games; every result includes the league baseline; a run for Cloud9 Kia, T1 and G2 prints at least one `strong` or `suggestive` result per team (or an honest `not_enough_data`).
 

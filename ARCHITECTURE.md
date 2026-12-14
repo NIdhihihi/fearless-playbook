@@ -11,7 +11,7 @@ reads only those aggregates. Raw feeds and the local cache never leave the devel
 GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
-   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool and macro metrics and stats.py (intervals, label) built; bridge planned
+   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label) built
    -> snapshot (aggregates) [planned] the only data file that is committed
    -> Streamlit app         [planned] six screens, reads the snapshot
 ```
@@ -114,28 +114,38 @@ with their `n_games`, so the UI can grey them. Only bans made by the team count.
 Macro metrics (`metrics/macro.py`) are dicts that carry `n`; the league baseline pools every team-game (two per
 game), so its first-objective rates are about 50% by construction.
 
-## The bridge (planned)
+## The bridge (built)
 
 Question: when the draft condition changes, how does the way the team plays change?
 
-**Primary condition: Fearless denial.** For each game, take the team's usual top picks
-(the ten most picked champions across its games in the selected window) and count how many are
-already locked by earlier games of the series. Compare early-game outcomes across denial
-levels (none, one or two, three or more). Every series of two or more games contributes,
-so the samples are real, and it is the one insight specific to Fearless.
+**Primary condition: Fearless denial.** For each game from Game 2 on, take the team's usual top
+picks (the ten most picked champions across its games in the selected window) and count how many
+are already locked by earlier games of the series. Only usable games count (the gap rule of Pool
+collapse). Two groups: **low** (0 or 1 usual picks locked) and **high** (2 or more); the difference
+is low minus high. Game 1 is left out because it always has denial 0, which would confound denial
+with game number. The output lists the games at each denial count (0, 1, 2, 3, 4 or more) next to
+the split so it can be checked. Fewer than 8 games in either group gives `not_enough_data` with
+both counts and no difference. It is the one insight specific to Fearless.
 
-**Secondary conditions:** Game 1 versus Game 2 and later; Blue versus Red side.
+**Secondary conditions:** Game 1 minus Game 2 and later; Blue minus Red side. Both use every game
+of the window.
 
-**Champion-level cards (exploratory):** only for a team's top picks, always labelled
-exploratory. With 30 or more champions and several outcomes, some differences appear by
-chance, so results are ranked by effect size and shown with a note on multiple
-comparisons; they are never labelled Strong on their own.
+**Champion-level cards (exploratory):** only for a team's usual picks (games with the champion
+minus games without it; first-drake rate, win rate, game length), always labelled exploratory.
+With many outcomes and champions, some differences appear by chance, so a card is never labelled
+Strong and each result carries `n_comparisons` (outcomes x conditions, plus 3 per usual pick).
 
-**Outcomes:** first-drake rate, median first-drake time, first-tower time, kills and
-towers lead at 15:00, game length, win rate.
+**Outcomes** (`OUTCOMES` in `constants.py`): first-drake rate, median first-drake time,
+first-tower rate, median first-tower time, kills, towers and gold lead at 15:00 (medians of the
+per-game lead), game length median, win rate. Definitions are exactly the macro metrics' above (a
+rate divides by the games with a value; a time median covers only the games where the team was
+first, and `n` counts those games); `bridge.py` reuses the macro helpers. A lead result also
+carries `share_zero_a` and `share_zero_b` (share of games with a lead of exactly 0) and
+`interval_degenerate` (the bootstrap interval is a single value, likely with leads this small).
 
-**Method:** outcome with and without the condition, the difference, and an interval
-(Wilson for rates, bootstrap for medians), next to the same difference for the league.
+**Method:** outcome in group a minus group b, and an interval (Newcombe, built from Wilson
+intervals, for rates; bootstrap for medians), next to the same difference for the league (every
+team's games, each classified by that team's own usual picks).
 
 | Label | Rule |
 |---|---|

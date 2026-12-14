@@ -26,8 +26,9 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
 - `src/fearless_playbook/`: `config.py` (paths from env), `extract.py` (feeds to DuckDB cache),
   `roles.py` (role inference), `windows.py` (a team's last N games), `checks.py` (data checks),
   `constants.py` (shared thresholds), `stats.py` (Wilson, Newcombe, bootstrap intervals and the label),
-  `metrics/draft.py` (draft metrics, with an aggregate-only CLI), `metrics/fearless.py`, `metrics/macro.py`.
-  Planned: `metrics/bridge.py`, `snapshot.py`, `app/` (Streamlit).
+  `metrics/draft.py` (draft metrics, with an aggregate-only CLI), `metrics/fearless.py`, `metrics/macro.py`,
+  `metrics/bridge.py` (denial, Game 1, side and champion comparisons, with an aggregate-only CLI).
+  Planned: `snapshot.py`, `app/` (Streamlit).
 - `tests/`: pytest; use the invented feed in `tests/synth.py`.
 - `scripts/`: data-safety scripts. `cache/` and the data clone are local only.
 

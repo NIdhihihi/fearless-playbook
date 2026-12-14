@@ -9,3 +9,6 @@ CONFIDENCE = 0.95
 BOOTSTRAP_RESAMPLES = 2000
 SEED = 42
 TABLE_ROWS = 15  # rows kept per draft table (B1)
+# What the bridge (B6) compares between two groups of games. Same names as the B3 macro metrics.
+OUTCOMES = ("first_drake", "first_drake_time", "first_tower", "first_tower_time",
+            "kills_lead_15", "towers_lead_15", "gold_lead_15", "game_length", "win_rate")
