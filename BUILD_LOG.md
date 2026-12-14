@@ -30,3 +30,5 @@
 - B3 verified on real data: Cloud9 Kia 142, T1 108, G2 117 games; league win rate and first-drake rate exactly 0.5; Cloud9 Kia last_20 first-drake 0.75 vs 0.55 overall. Next task: B4 (net worth spike).
 - B4 spike: extractor samples team net worth (games[].teams[].netWorth) at 600/900/1200 s into team_nw; aggregate-only team_nw_report; real run: 100% both-teams coverage, non-zero and changing, gate passed.
 - B4 decision: gold_lead_15 added to macro metrics (team minus opponent at 900 s, median null below 8); kills and towers lead kept alongside. Next task: B5 (stats.py).
+- B5 done: stats.py with Wilson, Newcombe and bootstrap-median intervals (seed 42, 2,000 resamples) and the three-way label; 23 new tests with hand-calculated values, 203 pass.
+- B5 label rule resolved in ARCHITECTURE.md: 8 to 14 games is always Suggestive; 15 or more with an interval including zero is shown as 'no clear difference'. Next task: B6 (the bridge, metrics/bridge.py).

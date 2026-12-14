@@ -11,7 +11,7 @@ reads only those aggregates. Raw feeds and the local cache never leave the devel
 GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
-   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool and macro metrics built
+   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool and macro metrics and stats.py (intervals, label) built; bridge planned
    -> snapshot (aggregates) [planned] the only data file that is committed
    -> Streamlit app         [planned] six screens, reads the snapshot
 ```
@@ -140,8 +140,11 @@ towers lead at 15:00, game length, win rate.
 | Label | Rule |
 |---|---|
 | Strong | At least 15 games on each side and the interval excludes zero |
-| Suggestive | At least 8 games on each side, interval includes zero |
+| Suggestive | At least 8 games on each side and not Strong (8 to 14 games with any interval, or 15 or more games with an interval that includes zero) |
 | Not enough data | Fewer than 8 games on either side; greyed, never shown as an insight |
+
+A Suggestive result with at least 15 games on each side and an interval that includes zero is displayed as
+'no clear difference', not as a hint.
 
 The tool reports associations, not causes. Opponent strength, patch and side can
 confound a difference, so each card states `n`, the interval and the league baseline.

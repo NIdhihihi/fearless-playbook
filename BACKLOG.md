@@ -74,7 +74,7 @@ For each team and window, plus a league baseline (all teams, all games):
 - If coverage is at least 95% and values vary, add `gold_lead_15` (team minus opponent at 900 s) to B3; otherwise leave the kills and towers lead as the early-game measure.
 - Done when: a short report is printed and the decision is recorded in `ARCHITECTURE.md`.
 
-### B5. Statistics helpers: `stats.py`
+### B5. Statistics helpers: `stats.py` (done)
 - `wilson(k, n)` 95% interval; `newcombe_diff(k1, n1, k2, n2)` interval for a difference of proportions (Wilson-based).
 - `bootstrap_median_diff(a, b)` percentile interval with the fixed seed.
 - `label(n1, n2, ci_low, ci_high)` returns `strong`, `suggestive` or `not_enough_data` using the rules in `ARCHITECTURE.md`.

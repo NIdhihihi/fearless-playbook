@@ -8,8 +8,8 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 (Macro Scouting and Draft Management). Solo project.
 
 > **Status:** the data pipeline is done: extractor, cleaning, roles, game order, data checks
-> and tests, and the draft metrics (`metrics/draft.py`). The other metrics, the snapshot
-> builder and the Streamlit app are next (see `BACKLOG.md` and `TASKS.md`).
+> and tests, the draft, Fearless pool and macro metrics, and the statistics helpers (`stats.py`).
+> The bridge, the snapshot builder and the Streamlit app are next (see `BACKLOG.md` and `TASKS.md`).
 
 ## What it does (target)
 
