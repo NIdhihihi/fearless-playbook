@@ -18,6 +18,24 @@ TEAMS = [{"team_id": "t1", "team_name": "Alpha", "n_games": 7},
          {"team_id": "t3", "team_name": None, "n_games": 12}]
 
 
+def _rows(n_games: int, names: tuple[str, ...]) -> list[dict]:
+    return [{"champion": name, "count": n_games // (i + 2), "n_games": n_games,
+             "rate": (n_games // (i + 2)) / n_games} for i, name in enumerate(names) if n_games]
+
+
+def _draft(n_games: int) -> dict:
+    """An invented draft block for a window; 0 games gives empty tables."""
+    blue, red = n_games - n_games // 2, n_games // 2
+    pool = [{"champion": "Azir", "count": n_games, "n_games": n_games, "rate": 1.0}] if n_games else []
+    players = [{"player_name": "Handle-One", "n_games": n_games, "role": "mid", "champions": pool},
+               {"player_name": "Handle-Two", "n_games": min(n_games, 3), "role": None, "champions": []}]
+    return {"n_games": n_games, "n_games_blue": blue, "n_games_red": red,
+            "bans_phase1": _rows(n_games, ("Ban1a", "Ban1b")), "bans_phase2": _rows(n_games, ("Ban2a",)),
+            "picks_all": _rows(n_games, ("PickAll",)), "picks_blue": _rows(blue, ("PickBlue",)),
+            "picks_red": _rows(red, ("PickRed",)), "first_picks": _rows(n_games, ("FirstPick",)),
+            "players": players if n_games else []}
+
+
 @pytest.fixture
 def snapshot(tmp_path, monkeypatch):
     (tmp_path / "teams").mkdir()
@@ -26,7 +44,7 @@ def snapshot(tmp_path, monkeypatch):
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (tmp_path / "league.json").write_text(json.dumps({"macro": {}, "bridge": {}}), encoding="utf-8")
     for team in TEAMS:
-        windows = {window: {"counts": {"n_games": games, "n_series": series}}
+        windows = {window: {"counts": {"n_games": games, "n_series": series}, "draft": _draft(games)}
                    for window, (games, series) in COUNTS[team["team_id"]].items()}
         content = {"team_id": team["team_id"], "team_name": team["team_name"], "windows": windows}
         (tmp_path / "teams" / f"{team['team_id']}.json").write_text(json.dumps(content), encoding="utf-8")
@@ -55,7 +73,15 @@ def test_missing_snapshot_shows_the_empty_state(tmp_path, monkeypatch):
     assert not at.sidebar.selectbox
 
 
-@pytest.mark.parametrize("page", [page for page in PAGES if page != OVERVIEW])
+DRAFT = "2_Draft_tendencies.py"
+
+
+def page_text(at: AppTest) -> str:
+    blocks = [block.value for block in at.markdown if not block.value.startswith("<style>")]
+    return " ".join(blocks + [block.value for block in at.caption] + [block.value for block in at.subheader])
+
+
+@pytest.mark.parametrize("page", [page for page in PAGES if page not in (OVERVIEW, DRAFT)])
 def test_every_placeholder_page_runs_with_the_sidebar(snapshot, page):
     at = run(f"pages/{page}")
     assert not at.exception
@@ -103,6 +129,74 @@ def test_an_old_snapshot_without_counts_still_shows_games_and_asks_for_a_rebuild
     assert "30 games" in overview_text(at) and "series: rebuild the snapshot" in overview_text(at)
     at.sidebar.radio[0].set_value("last_20").run()  # this window is missing from the old file
     assert not at.exception and "Nothing to show" in overview_text(at)
+
+
+def _draft_page(selection: dict | None = None) -> AppTest:
+    at = run(f"pages/{DRAFT}")
+    if selection:
+        if "team" in selection:
+            at.sidebar.selectbox[0].select(selection["team"])
+        if "window" in selection:
+            at.sidebar.radio[0].set_value(selection["window"])
+        at.run()
+    return at
+
+
+def test_draft_page_shows_bans_picks_first_picks_and_player_pools(snapshot):
+    at = _draft_page()
+    assert not at.exception
+    assert [title.value for title in at.title] == ["What do they repeat?"]
+    assert [sub.value for sub in at.subheader] == ["Bans, round 1", "Bans, round 2", "Picks, all games",
+                                                   "First picks", "Player pools"]
+    text = page_text(at)
+    assert "Bravo" in text and "30 games" in text and "15 on blue side, 15 on red side" in text
+    assert "Ban1a" in text and "Ban2a" in text and "PickAll" in text and "FirstPick" in text
+    assert "Handle-One" in text and "Mid" in text and "Role unclear" in text and "no league or patch filter yet" in text
+    assert len(at.get("plotly_chart")) == 4  # bans 1 and 2, picks, first picks
+    assert "fp-row-thin" in text  # Handle-Two has 3 games, grey; the other rows have 30 or fewer thin ones
+
+
+def test_the_side_toggle_switches_the_pick_table(snapshot):
+    at = _draft_page()
+    at.radio(key="draft_side").set_value("Blue").run()
+    assert not at.exception
+    assert "Picks, blue side" in [sub.value for sub in at.subheader]
+    assert "PickBlue" in page_text(at) and "15 games the team played on blue side" in page_text(at)
+    at.radio(key="draft_side").set_value("Red").run()
+    assert "PickRed" in page_text(at) and "PickBlue" not in page_text(at)
+
+
+def test_a_thin_team_is_grey_with_the_standard_note_on_the_draft_page(snapshot):
+    at = _draft_page({"team": "t1"})
+    text = page_text(at)
+    assert not at.exception and "Alpha" in text and "7 games" in text
+    assert "fp-row-thin" in text and "Under 8 games" in text
+
+
+def test_a_window_with_no_games_shows_the_empty_state_naming_the_filter(snapshot):
+    at = _draft_page({"team": "t3", "window": "last_10"})
+    text = page_text(at)
+    assert not at.exception and "Nothing to show" in text and "Last 10 games" in text
+    assert not list(at.subheader) and not at.get("plotly_chart")
+
+
+def test_an_old_snapshot_without_draft_tables_asks_for_a_rebuild(snapshot):
+    old = {"team_id": "t2", "team_name": "Bravo", "windows": {"all": {"draft": {"n_games": 30}}}}
+    (snapshot / "teams" / "t2.json").write_text(json.dumps(old), encoding="utf-8")
+    at = _draft_page()
+    assert not at.exception and "no draft tables" in page_text(at) and not list(at.subheader)
+    at.sidebar.radio[0].set_value("last_20").run()  # this window is missing from the old file
+    assert not at.exception and "Nothing to show" in page_text(at)
+
+
+def test_a_snapshot_without_player_pools_still_shows_the_champion_tables(snapshot):
+    team = json.loads((snapshot / "teams" / "t2.json").read_text(encoding="utf-8"))
+    for block in team["windows"].values():
+        block["draft"].pop("players")
+    (snapshot / "teams" / "t2.json").write_text(json.dumps(team), encoding="utf-8")
+    at = _draft_page()
+    text = page_text(at)
+    assert not at.exception and "Ban1a" in text and "no player pools" in text and "Handle-One" not in text
 
 
 def test_selection_follows_the_user_across_pages(snapshot):

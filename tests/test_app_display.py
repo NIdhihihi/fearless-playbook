@@ -1,9 +1,11 @@
 """App display helpers: formatting, badge names and the plain-language bridge text (invented numbers)."""
 import pytest
 
-from display import (MINUS, NO_DATA, OUTCOME_KIND, badge_key, badge_tooltip, bridge_sentence,
-                     bridge_view, condition_text, filter_note, format_change, format_interval, format_value,
-                     games_text, is_thin, n_text, outcome_text, overview_header, series_text)
+from display import (DRAFT_KEYS, MINUS, NO_DATA, NO_NAME, NO_ROLE, OUTCOME_KIND, badge_key, badge_tooltip,
+                     bridge_sentence, bridge_view, condition_text, draft_rows, filter_note, format_change,
+                     format_interval, format_value, games_text, has_draft_tables, is_thin, n_text,
+                     outcome_text, overview_header, phase_help, player_rows, role_text, series_text,
+                     side_games, side_rows)
 from fearless_playbook.constants import OUTCOMES
 
 
@@ -139,6 +141,61 @@ def test_champion_card_runs_without_to_with():
     assert condition_text("champion", "Ahri") == "they pick Ahri"
     assert bridge_sentence(card) == ("When they pick Ahri, how often they take the first drake moves "
                                      "from 50% to 70% (n = 12 vs 10).")
+
+
+def _row(champion: str, count: int, n_games: int) -> dict:
+    return {"champion": champion, "count": count, "n_games": n_games, "rate": count / n_games}
+
+
+def test_draft_rows_add_text_and_a_thin_flag_at_the_8_game_line():
+    rows = draft_rows([_row("Ahri", 3, 7), _row("Vi", 4, 8)])
+    assert rows[0] == {"champion": "Ahri", "count": 3, "n_games": 7, "rate": 3 / 7, "rate_text": "43%",
+                       "count_text": "3 of 7", "n_text": "7 games", "thin": True}
+    assert rows[1]["thin"] is False and rows[1]["rate_text"] == "50%" and rows[1]["n_text"] == "8 games"
+    assert draft_rows([_row("Zed", 1, 1)])[0]["n_text"] == "1 game"
+    assert draft_rows([]) == [] and draft_rows(None) == []
+
+
+def _draft() -> dict:
+    return {"n_games": 12, "n_games_blue": 7, "n_games_red": 5, "bans_phase1": [], "bans_phase2": [],
+            "picks_all": [_row("Ahri", 6, 12)], "picks_blue": [_row("Vi", 5, 7)],
+            "picks_red": [_row("Jinx", 2, 5)], "first_picks": []}
+
+
+def test_side_toggle_picks_the_table_and_the_game_count_of_that_side():
+    draft = _draft()
+    assert [side_rows(draft, s)[0]["champion"] for s in ("All", "Blue", "Red")] == ["Ahri", "Vi", "Jinx"]
+    assert [side_games(draft, s) for s in ("All", "Blue", "Red")] == [12, 7, 5]
+    assert side_rows(draft, "Red")[0]["thin"] is True  # 5 games on red
+    assert side_rows({}, "Blue") == [] and side_games({}, "Blue") == 0
+
+
+def test_has_draft_tables_is_false_for_an_old_or_missing_block():
+    assert has_draft_tables(_draft()) is True
+    assert has_draft_tables({}) is False and has_draft_tables(None) is False
+    old = {key: value for key, value in _draft().items() if key != DRAFT_KEYS[0]}
+    assert has_draft_tables(old) is False
+
+
+def test_phase_help_names_the_ban_round():
+    assert phase_help(1).startswith("Ban round 1") and phase_help(2).startswith("Ban round 2")
+
+
+@pytest.mark.parametrize("role, text", [("top", "Top"), ("jungle", "Jungle"), (None, NO_ROLE), ("", NO_ROLE)])
+def test_role_text(role, text):
+    assert role_text(role) == text
+
+
+def test_player_rows_show_name_role_games_and_top_champions():
+    players = [{"player_name": "Alpha", "n_games": 9, "role": "mid",
+                "champions": [_row(f"c{i}", 9 - i, 9) for i in range(7)]},
+               {"player_name": None, "n_games": 3, "role": None, "champions": []}]
+    first, second = player_rows(players)
+    assert (first["name"], first["role"], first["n_text"], first["thin"]) == ("Alpha", "Mid", "9 games", False)
+    assert first["champions"] == "c0 (9), c1 (8), c2 (7), c3 (6), c4 (5)"  # five champions
+    assert (second["name"], second["role"], second["thin"]) == (NO_NAME, NO_ROLE, True)
+    assert second["champions"] == "no champion data"
+    assert player_rows(None) == []
 
 
 def test_not_enough_data_gives_counts_and_no_claim():

@@ -76,7 +76,12 @@ def _roles() -> pd.DataFrame:
         ("g3", "X", "p4", "Jinx", "bot", True), ("g4", "X", "p4", "Jinx", "bot", True),
         ("g1", "X", "p9", "Zed", "mid", True),
     ]
-    return pd.DataFrame(rows, columns=["game_id", "team_id", "player_id", "champion", "role", "role_usable"])
+    roles = pd.DataFrame(rows, columns=["game_id", "team_id", "player_id", "champion", "role", "role_usable"])
+    names = {"p1": "Alpha", "p2": "Bravo", "p3": "Charlie", "p4": "Delta", "p9": "Zulu"}
+    roles["player_name"] = roles["player_id"].map(names)
+    # p1 changed handle in g4, the latest game of the window
+    roles.loc[(roles["player_id"] == "p1") & (roles["game_id"] == "g4"), "player_name"] = "AlphaNew"
+    return roles
 
 
 def _row(champion: str, count: int, n_games: int) -> dict:
@@ -121,29 +126,54 @@ def test_first_pick_is_the_teams_lowest_seq_not_the_games():
     assert out["first_picks"] == [_row("Ahri", 2, 4), _row("Gnar", 1, 4), _row("Vi", 1, 4)]
 
 
+def _names(out: dict) -> list[str | None]:
+    return [p["player_name"] for p in out["players"]]
+
+
 def test_player_pools_count_games_per_player_and_champion():
-    players = {p["player_id"]: p for p in _metrics()["players"]}
-    assert [p["player_id"] for p in _metrics()["players"]] == ["p1", "p2", "p3", "p4"]  # n desc, then id
+    players = {p["player_name"]: p for p in _metrics()["players"]}
+    # n desc, then name; p1 is shown under the name of its latest game
+    assert _names(_metrics()) == ["AlphaNew", "Bravo", "Charlie", "Delta"]
     # p1: the g0 row is outside the window; Gnar g1-g3, Ksante g4
-    assert players["p1"] == {"player_id": "p1", "n_games": 4, "role": "top",
-                             "champions": [_row("Gnar", 3, 4), _row("Ksante", 1, 4)]}
+    assert players["AlphaNew"] == {"player_name": "AlphaNew", "n_games": 4, "role": "top",
+                                   "champions": [_row("Gnar", 3, 4), _row("Ksante", 1, 4)]}
     # p2: usable roles mid (g1, g2) and jungle (g3); the g4 mid row is not usable
-    assert players["p2"] == {"player_id": "p2", "n_games": 4, "role": "mid",
-                             "champions": [_row("Ahri", 3, 4), _row("Syndra", 1, 4)]}
+    assert players["Bravo"] == {"player_name": "Bravo", "n_games": 4, "role": "mid",
+                                "champions": [_row("Ahri", 3, 4), _row("Syndra", 1, 4)]}
+
+
+def test_player_pools_never_carry_a_player_id():
+    assert all("player_id" not in p and "_id" not in p for p in _metrics()["players"])
+    assert "p1" not in json.dumps(_metrics()["players"])
 
 
 def test_player_without_usable_role_has_none_and_null_champion_only_counts_as_a_game():
-    p3 = next(p for p in _metrics()["players"] if p["player_id"] == "p3")
-    assert p3 == {"player_id": "p3", "n_games": 3, "role": None, "champions": [_row("Vi", 2, 3)]}
+    p3 = next(p for p in _metrics()["players"] if p["player_name"] == "Charlie")
+    assert p3 == {"player_name": "Charlie", "n_games": 3, "role": None, "champions": [_row("Vi", 2, 3)]}
 
 
 def test_player_who_changed_teams_only_counts_games_for_this_team():
     out = _metrics()
-    p4 = next(p for p in out["players"] if p["player_id"] == "p4")
-    assert p4 == {"player_id": "p4", "n_games": 2, "role": "bot", "champions": [_row("Lulu", 2, 2)]}
-    assert "p9" not in [p["player_id"] for p in out["players"]]  # another team's player
+    p4 = next(p for p in out["players"] if p["player_name"] == "Delta")
+    assert p4 == {"player_name": "Delta", "n_games": 2, "role": "bot", "champions": [_row("Lulu", 2, 2)]}
+    assert "Zulu" not in _names(out)  # another team's player
     # X played g1, g2 and g5: p4's X rows are in g3 and g4, outside X's games
-    assert [p["player_id"] for p in _metrics(team_id="X")["players"]] == ["p9"]
+    assert _names(_metrics(team_id="X")) == ["Zulu"]
+
+
+def test_players_sharing_a_name_get_a_number_and_stay_separate():
+    roles = _roles()
+    roles.loc[roles["player_id"] == "p2", "player_name"] = "Delta"  # p4 is also Delta
+    out = team_draft_metrics(_games(), _drafts(), roles, "T1", "all")
+    assert _names(out) == ["AlphaNew", "Delta (1)", "Charlie", "Delta (2)"]
+
+
+def test_missing_name_column_or_value_gives_none():
+    no_names = _roles().drop(columns="player_name")
+    assert set(_names(team_draft_metrics(_games(), _drafts(), no_names, "T1", "all"))) == {None}
+    roles = _roles()
+    roles.loc[roles["player_id"] == "p3", "player_name"] = None
+    assert None in _names(team_draft_metrics(_games(), _drafts(), roles, "T1", "all"))
 
 
 def _long_history() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -212,5 +242,5 @@ def test_output_is_json_safe_with_native_types_and_no_ids():
     row = out["picks_all"][0]
     assert type(row["count"]) is int and type(row["n_games"]) is int and type(row["rate"]) is float
     player = out["players"][0]
-    assert type(player["n_games"]) is int and type(player["player_id"]) is str
+    assert type(player["n_games"]) is int and type(player["player_name"]) is str
     assert json.loads(text) == out

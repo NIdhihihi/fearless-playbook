@@ -280,11 +280,13 @@ def build_roles(rosters: pd.DataFrame, events: pd.DataFrame,
     """The roles table: one row per roster player with role_by_slot, jungle_verified, champion.
 
     jungle_verified is a game-team value repeated on the team's rows. champion is the
-    player's champion in that game (null when the feed does not carry it).
+    player's champion in that game (null when the feed does not carry it). player_name is
+    carried when the roster file has it.
     """
     counts = scuttler_counts(rosters, events)
     verified = verify_jungle(counts).rename("jungle_verified").reset_index()
-    roles = counts[GAME_TEAM + ["player_id", "slot"]].copy()
+    named = ["player_name"] if "player_name" in counts.columns else []
+    roles = counts[GAME_TEAM + ["player_id", "slot"] + named].copy()
     roles["role_by_slot"] = roles["slot"].map(ROLE_BY_SLOT)
     roles = roles.merge(verified, on=GAME_TEAM, how="left")
     picked = champions_frame(champions or {}).drop_duplicates(["game_id", "player_id"])

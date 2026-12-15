@@ -42,3 +42,5 @@
 ## Dec 15, 2026
 - C2 done: Opponent overview page with a header (team, games, series, window) and a filter note that follow the sidebar team and window; 0 games shows the empty state, under 8 games is grey with the standard note.
 - Snapshot teams/<team_id>.json now carries counts (n_games, n_series) per window, so the page shows the window's numbers; an old snapshot shows 'series: rebuild the snapshot'. League and patch filters are still not built and the note says so; 344 tests pass. Next task: C3 (Draft tendencies page).
+- C3 done: Draft tendencies page with ban rounds 1 and 2, picks by side, first picks and player pools, each with a chart and a table with n; rows under 8 games are grey.
+- Player names (player_name from rosters.csv) are now in the snapshot draft players table, never player_id; RULES.md and ARCHITECTURE.md updated; 367 tests pass. Next task: C4 (Fearless pool collapse page).

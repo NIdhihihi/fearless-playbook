@@ -32,6 +32,16 @@ BADGES = {"strong": "Strong", "suggestive": "Suggestive", "no_clear_difference":
 
 assert set(OUTCOME_KIND) == set(OUTCOMES) == set(OUTCOME_TEXT), "outcome maps must cover OUTCOMES"
 
+DRAFT_KEYS = ("bans_phase1", "bans_phase2", "picks_all", "picks_blue", "picks_red", "first_picks")
+SIDES = ("All", "Blue", "Red")  # the pick table toggle
+SIDE_KEYS = {"All": ("picks_all", "n_games"), "Blue": ("picks_blue", "n_games_blue"),
+             "Red": ("picks_red", "n_games_red")}
+PHASE_HELP = {1: "Ban round 1: the first bans, made before the sixth champion is picked.",
+              2: "Ban round 2: the bans made after the first six champions are picked."}
+PLAYER_CHAMPIONS = 5  # champions shown per player
+NO_NAME = "Name unknown"
+NO_ROLE = "Role unclear"
+
 
 def is_thin(n: int | None) -> bool:
     """True when the sample is too small to read as an insight (fewer than MIN_N games)."""
@@ -66,6 +76,51 @@ def filter_note(team_name: str | None, window_label: str) -> str:
     """Which filters are in force. League and patch filters do not exist yet, and the note says so."""
     return (f"Filters: team {team_name or 'Unknown team'}, {window_label.lower()}. "
             "All leagues and patches are included (there is no league or patch filter yet).")
+
+
+def has_draft_tables(draft: dict | None) -> bool:
+    """False for a snapshot built before the draft tables existed (the page then asks for a rebuild)."""
+    return bool(draft) and all(key in draft for key in DRAFT_KEYS)
+
+
+def draft_rows(rows: list[dict] | None) -> list[dict]:
+    """Snapshot draft rows ({champion, count, n_games, rate}) with display text and a thin flag.
+
+    A row is thin when its own n_games is under MIN_N, so it is greyed and never emphasised.
+    """
+    return [{"champion": row["champion"], "count": row["count"], "n_games": row["n_games"],
+             "rate": row["rate"], "rate_text": format_value(row["rate"], "rate"),
+             "count_text": f"{row['count']} of {row['n_games']}", "n_text": games_text(row["n_games"]),
+             "thin": is_thin(row["n_games"])} for row in rows or []]
+
+
+def side_rows(draft: dict, side: str) -> list[dict]:
+    """The pick rows of one side toggle value ('All', 'Blue' or 'Red'); empty when the table is missing."""
+    return draft_rows(draft.get(SIDE_KEYS[side][0]))
+
+
+def side_games(draft: dict, side: str) -> int:
+    """Games behind the side's pick rates: all games, or the games played on that side."""
+    return int(draft.get(SIDE_KEYS[side][1]) or 0)
+
+
+def phase_help(phase: int) -> str:
+    return PHASE_HELP[phase]
+
+
+def role_text(role: str | None) -> str:
+    """'Top', 'Jungle', ...; a player without a usable role is shown as 'Role unclear'."""
+    return role.capitalize() if role else NO_ROLE
+
+
+def player_rows(players: list[dict] | None) -> list[dict]:
+    """One display row per player: name, role text, games, thin flag and the top champions with counts."""
+    return [{"name": player.get("player_name") or NO_NAME, "role": role_text(player.get("role")),
+             "n_games": player["n_games"], "n_text": games_text(player["n_games"]),
+             "thin": is_thin(player["n_games"]),
+             "champions": ", ".join(f"{row['champion']} ({row['count']})"
+                                    for row in player["champions"][:PLAYER_CHAMPIONS]) or "no champion data"}
+            for player in players or []]
 
 
 def _signed(text: str, value: float) -> str:

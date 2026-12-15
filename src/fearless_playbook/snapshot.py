@@ -6,7 +6,7 @@ and writes them as a small folder of JSON files that the app reads instead of th
     snapshot/teams/<team_id>.json  one block per window: counts, draft, fearless, macro, bridge
 
 This module adds no metric logic. Only aggregates are written: no game or series ids, no
-timestamps, no events or per-game rows, and no player ids (the draft `players` table is left out).
+timestamps, no events or per-game rows, and no player ids (the draft `players` table has names only).
 """
 from __future__ import annotations
 
@@ -30,7 +30,6 @@ from .metrics.fearless import team_fearless_metrics
 from .metrics.macro import league_macro, team_macro
 from .windows import WINDOWS, last_n_games
 
-DROPPED_DRAFT_KEYS = ("players",)  # raw player ids: no names in the cache, so not published
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]+")  # a team id becomes a file name
 FORBIDDEN_KEYS = frozenset({"game_id", "series_id", "seq", "player_id", "started_at", "game_order",
                             "clock_s", "timestamp", "events"})
@@ -93,12 +92,9 @@ def team_file(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, ev
     """
     windows = {}
     for window in WINDOWS:
-        draft = team_draft_metrics(games, drafts, roles, team_id, window)
-        for key in DROPPED_DRAFT_KEYS:
-            draft.pop(key, None)
         windows[window] = {
             "counts": _window_counts(games, team_id, window),
-            "draft": draft,
+            "draft": team_draft_metrics(games, drafts, roles, team_id, window),
             "fearless": team_fearless_metrics(games, drafts, team_id, window),
             "macro": team_macro(games, events, team_id, window, team_nw),
             "bridge": team_bridge(games, drafts, events, team_id, window, team_nw, leagues[window]),

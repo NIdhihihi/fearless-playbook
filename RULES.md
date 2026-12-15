@@ -7,6 +7,8 @@ These apply to every contributor, including AI coding agents (Junie, Air, Claude
 - Never commit, publish, upload or mirror GRID data **or anything derived from it**:
   `.zst`, `.jsonl`, `.parquet`, `.sqlite`, `.duckdb` files, the `cache/` folder, event
   extracts, per-game tables.
+- Player in-game names (public pro handles) may appear in the snapshot's draft player pools. Raw
+  `player_id`, game and series ids and dates stay forbidden there (`check_snapshot` enforces it).
 - Keep the data clone outside this repo and reference it through `STL_DATA_DIR`.
 - Public output is limited to code, charts, screenshots and **aggregate results**
   (counts, rates, medians, intervals, sample sizes). Nothing that could rebuild a feed.

@@ -19,6 +19,8 @@ BUILT_ON = "2026-01-15"
 NAMES = {"T1": "Team One", "X": "Team X", "Z": "Team Z"}
 PLAYERS = {"T1": ["PLAYERSENTINEL-A", "PLAYERSENTINEL-B"], "X": ["PLAYERSENTINEL-C", "PLAYERSENTINEL-D"],
            "Z": ["PLAYERSENTINEL-E", "PLAYERSENTINEL-F"]}
+HANDLES = {"PLAYERSENTINEL-A": "Alpha", "PLAYERSENTINEL-B": "Bravo", "PLAYERSENTINEL-C": "Charlie",
+           "PLAYERSENTINEL-D": "Delta", "PLAYERSENTINEL-E": "Echo", "PLAYERSENTINEL-F": "Foxtrot"}
 SENTINELS = ["GAMESENTINEL", "SERIESSENTINEL", "PLAYERSENTINEL"]
 
 
@@ -38,14 +40,15 @@ def _world() -> tuple[pd.DataFrame, ...]:
             picks = [f"{team}c{(o + k) % 7}" for k in range(5)]
             drafts += [(game, 100 * o + i, "ban", team, f"{team}b{(o + i) % 4}", 1) for i in range(2)]
             drafts += [(game, 100 * o + 10 + k, "pick", team, c, None) for k, c in enumerate(picks)]
-            roles += [(game, team, PLAYERS[team][k % 2], ("top", "jungle")[k % 2], True, c)
-                      for k, c in enumerate(picks[:2])]
+            roles += [(game, team, PLAYERS[team][k % 2], HANDLES[PLAYERS[team][k % 2]],
+                       ("top", "jungle")[k % 2], True, c) for k, c in enumerate(picks[:2])]
             nw.append((game, team, 900, 1000.0 + (100.0 * o if team == a else 0.0)))
         events += [(game, "dragon", 600 + o, a), (game, "dragon", 2000, b), (game, "tower", 700 + o, a),
                    (game, "kill", 300, a), (game, "kill", 400, b), (game, "kill", 500, b)]
     return (games,
             pd.DataFrame(drafts, columns=["game_id", "seq", "kind", "team_id", "champion", "phase"]),
-            pd.DataFrame(roles, columns=["game_id", "team_id", "player_id", "role", "role_usable", "champion"]),
+            pd.DataFrame(roles, columns=["game_id", "team_id", "player_id", "player_name", "role",
+                                         "role_usable", "champion"]),
             pd.DataFrame(events, columns=["game_id", "kind", "clock_s", "team_id"]),
             pd.DataFrame(nw, columns=["game_id", "team_id", "mark", "net_worth"]))
 
@@ -113,9 +116,7 @@ def test_team_blocks_equal_the_direct_metric_outputs(files, world):
     games, drafts, roles, events, nw = world
     for window in WINDOWS:
         got = files["teams/T1.json"]["windows"][window]
-        draft = team_draft_metrics(games, drafts, roles, "T1", window)
-        draft.pop("players")
-        assert got["draft"] == clean(draft)
+        assert got["draft"] == clean(team_draft_metrics(games, drafts, roles, "T1", window))
         assert got["fearless"] == clean(team_fearless_metrics(games, drafts, "T1", window))
         assert got["macro"] == clean(team_macro(games, events, "T1", window, nw))
         league = league_bridge(games, drafts, events, window, nw)
@@ -131,9 +132,12 @@ def test_the_league_file_has_the_macro_baseline_and_a_bridge_per_window(files, w
         assert league["bridge"][window] == clean(league_bridge(games, drafts, events, window, nw))
 
 
-def test_player_pools_are_left_out_and_every_number_keeps_its_n(files):
+def test_player_pools_have_names_and_no_ids_and_every_number_keeps_its_n(files):
     draft = files["teams/T1.json"]["windows"]["all"]["draft"]
-    assert "players" not in draft and draft["n_games"] == 12
+    assert draft["n_games"] == 12
+    assert [p["player_name"] for p in draft["players"]] == ["Alpha", "Bravo"]
+    assert all(sorted(p) == ["champions", "n_games", "player_name", "role"] for p in draft["players"])
+    assert all(row["n_games"] == p["n_games"] for p in draft["players"] for row in p["champions"])
     assert files["teams/Z.json"]["windows"]["all"]["macro"]["win_rate"]["n"] == 3  # thin values stay in
 
 

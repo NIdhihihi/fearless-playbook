@@ -75,18 +75,47 @@ def _usual_role(player_rows: pd.DataFrame) -> str | None:
     return str(sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0])
 
 
-def _players(roles: pd.DataFrame, team_id: str, game_ids: set[str]) -> list[dict]:
-    """Per player of the team in the window: games, usual usable role and champion rows.
+def _latest_name(rows: pd.DataFrame, order: dict[str, int]) -> str | None:
+    """The player's name in the latest game of the window that has one (None when there is none)."""
+    if "player_name" not in rows:
+        return None
+    named = rows.dropna(subset=["player_name"])
+    if named.empty:
+        return None
+    latest = named.assign(_order=named["game_id"].map(order)).sort_values("_order", kind="stable")
+    return str(latest["player_name"].iloc[-1])
 
-    Only roles rows of this team and these games count, so games for another team are left out.
+
+def _label_duplicates(players: list[dict]) -> None:
+    """Add ' (1)', ' (2)' to names that two or more players share, so rows stay distinct."""
+    names = [p["player_name"] for p in players if p["player_name"]]
+    seen: dict[str, int] = {}
+    for player in players:
+        name = player["player_name"]
+        if name and names.count(name) > 1:
+            seen[name] = seen.get(name, 0) + 1
+            player["player_name"] = f"{name} ({seen[name]})"
+
+
+def _players(roles: pd.DataFrame, team_id: str, window_games: pd.DataFrame) -> list[dict]:
+    """Per player of the team in the window: name, games, usual usable role and champion rows.
+
+    Players are grouped by id but only the name is output (no player_id). Only roles rows of this
+    team and these games count, so games for another team are left out.
     """
-    mine = roles[(roles["team_id"] == team_id) & roles["game_id"].isin(game_ids)]
+    order = {game_id: i for i, game_id in enumerate(window_games["game_id"])}
+    mine = roles[(roles["team_id"] == team_id) & roles["game_id"].isin(order)]
     players = []
     for player_id, rows in mine.groupby("player_id"):
         n_games = int(rows["game_id"].nunique())
-        players.append({"player_id": str(player_id), "n_games": n_games, "role": _usual_role(rows),
+        players.append({"_id": str(player_id), "player_name": _latest_name(rows, order),
+                        "n_games": n_games, "role": _usual_role(rows),
                         "champions": _top_rows(_games_per_champion(rows), n_games)})
-    return sorted(players, key=lambda p: (-p["n_games"], p["player_id"]))
+    players.sort(key=lambda p: (-p["n_games"], p["player_name"] or "", p["_id"]))
+    _label_duplicates(players)
+    for player in players:
+        del player["_id"]
+    return players
 
 
 def team_draft_metrics(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame,
@@ -116,7 +145,7 @@ def team_draft_metrics(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.Data
         "picks_blue": _picks(team_drafts, blue_ids, len(blue_ids)),
         "picks_red": _picks(team_drafts, red_ids, len(red_ids)),
         "first_picks": _first_picks(team_drafts, n_games),
-        "players": _players(roles, team_id, game_ids),
+        "players": _players(roles, team_id, mine),
     }
 
 
@@ -149,7 +178,7 @@ def print_report(metrics: dict) -> None:
         _print_table(key, metrics[key])
     for player in metrics["players"]:
         champions = ", ".join(f"{r['champion']} {r['count']}" for r in player["champions"][:5])
-        print(f"\nplayer {player['player_id']}: {player['n_games']} games, role {player['role']}: "
+        print(f"\nplayer {player['player_name']}: {player['n_games']} games, role {player['role']}: "
               f"{champions}")
 
 

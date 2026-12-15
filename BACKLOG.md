@@ -110,9 +110,9 @@ Reads only `snapshot/`. No access to the cache.
 - Header with team name, games, series, window; a short note listing the filters used.
 - Done when: switching team or window updates the header.
 
-### C3. Draft tendencies page
+### C3. Draft tendencies page (done)
 - Top bans by phase 1 and 2, top picks by side toggle, first-pick share, per-player pool table (player name, top champions with counts, role if usable).
-- The snapshot leaves out the `players` table (the cache has player ids but no names); decide how to get names before building the per-player table.
+- Player names come from `meta/rosters.csv` (`player_name`) into `roles`; the snapshot's draft `players` table holds names, never `player_id`.
 - Every number shows `n`; rows under `MIN_N` are grey.
 - Done when: page renders for Cloud9 Kia, a small team and a team with no data.
 

@@ -43,6 +43,12 @@ html, body, [class*="st-"], .stApp {
 .fp-line { font-size: 0.95rem; color: #C5CEDC; margin: 0.15rem 0; }
 .fp-footer { font-size: 0.85rem; color: #9AA6B8; margin-top: 0.6rem; }
 
+.fp-table { width: 100%; border-collapse: collapse; margin: 0.4rem 0 0.6rem 0; }
+.fp-table th { text-align: left; font-size: 0.9rem; font-weight: 600; color: #C5CEDC; border-bottom: 1px solid #26324A; padding: 0.35rem 0.6rem; }
+.fp-table td { font-size: 0.95rem; color: #E6EDF7; border-bottom: 1px solid #1B2842; padding: 0.35rem 0.6rem; }
+/* Thin row (under 8 games): grey, not bold */
+.fp-table .fp-row-thin td { color: #9AA6B8; font-style: italic; }
+
 .fp-empty {
   border: 1px dashed #9AA6B8;
   border-radius: 10px;

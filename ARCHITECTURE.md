@@ -13,7 +13,7 @@ GRID feeds (.jsonl.zst, local)
    -> checks.py             [built]   week-1 data checks
    -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label) built
    -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
-   -> Streamlit app         [partly built] skeleton, sidebar, shared components and the Opponent overview page built; the other five screens are planned; reads the snapshot
+   -> Streamlit app         [partly built] skeleton, sidebar, shared components, the Opponent overview and Draft tendencies pages built; the other four screens are planned; reads the snapshot
 ```
 
 ## Stack
@@ -39,7 +39,7 @@ GRID feeds (.jsonl.zst, local)
 | `drafts` | Ordered pick and ban actions of kept games with team, champion and `phase` (1 or 2) |
 | `events` | Dragons, Baron, Herald, grubs, Atakhan, scuttlers, towers, kills with game-clock second, team, player, position, net worth |
 | `team_nw` | Team net worth (gold) of kept games: `game_id`, `team_id`, `clock_s`, `net_worth`, `mark` (600, 900 or 1200). One row per team from the first state at or after the mark that has `games[current].teams[].netWorth` (current = highest `sequenceNumber`); `clock_s` is that state's real clock, however late. Player gold is not used |
-| `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `slot`, `champion` (`games[].teams[].players[].character.name` of the series state), `role` (top, jungle, mid, bot, support), `role_method` (`slot_order`, `inferred_series` or `inferred_game`), `role_confidence` (`high`, `medium`, `low`; null for `slot_order`), `role_usable` (boolean, never null: true for `slot_order` rows and for inferred rows with `high` confidence, see below), `role_by_slot` (from roster order: 0 top, 1 jungle, 2 mid, 3 bot, 4 support), `jungle_verified`. `role`, `role_method` and `role_confidence` are null for game-teams that cannot be assigned (fewer than 5 roster rows, or no ordered game-team to learn from) |
+| `roles` | One row per roster player of kept games: `game_id`, `team_id`, `player_id`, `player_name` (from `meta/rosters.csv`, only when it has the column), `slot`, `champion` (`games[].teams[].players[].character.name` of the series state), `role` (top, jungle, mid, bot, support), `role_method` (`slot_order`, `inferred_series` or `inferred_game`), `role_confidence` (`high`, `medium`, `low`; null for `slot_order`), `role_usable` (boolean, never null: true for `slot_order` rows and for inferred rows with `high` confidence, see below), `role_by_slot` (from roster order: 0 top, 1 jungle, 2 mid, 3 bot, 4 support), `jungle_verified`. `role`, `role_method` and `role_confidence` are null for game-teams that cannot be assigned (fewer than 5 roster rows, or no ordered game-team to learn from) |
 
 **`game_order`.** One global chronological position per kept game (1 = oldest), so a team's window is its
 games sorted by `game_order` (`windows.last_n_games`). Date: `started_at` from `meta/games.csv`, else the
@@ -98,7 +98,7 @@ picks 7 to 10 and bans after the sixth pick are phase 2.
 | Ban rate | Games where the team banned X / games the team played, split by phase 1 and 2 | 8 |
 | Pick rate | Games where the team picked X / games played; by side: / games played on that side | 8 |
 | First-pick share | Share of games where the team's first pick (lowest `seq`) was X | 8 |
-| Player pool | Per player: games and pick counts per champion, from `roles` (games the player played for the team); `role` only when `role_usable` | 8 per player |
+| Player pool | Per player: games and pick counts per champion, from `roles` (games the player played for the team); `role` only when `role_usable`. Players are grouped by `player_id` but output as `player_name` (the latest name in the window; a shared name gets ' (1)', ' (2)'), never the id; sorted by games, then name | 8 per player |
 | Pool collapse | For game n, the share of the team's usual picks (its ten most picked champions in the window) that are locked at the start of game n (picked by either team in games 1 to n-1 of the series); a share needs at least 5 usable series that reached game n, and a window needs at least 5 games for usual picks. Game n of a series is usable only if every game number 1 to n-1 of that series is among the kept games | 5 series per game number |
 | First drake, herald, tower, kill | Games where the team took it first / games played (a tie in the same second counts for neither team; elder drakes and events without a team are ignored), and the median game-clock second over the games where the team took it first; the median is null below 8 such games | 8 |
 | Void grubs, Baron | Mean grubs the team killed per game; Baron: games where the team took it first / games played | 8 |
@@ -172,7 +172,7 @@ sorted-key JSON (default folder `snapshot/`, or `FP_SNAPSHOT`). It adds no metri
 | `teams/<team_id>.json` | `team_id`, `team_name`, and per window (`all`, `last_20`, `last_10`) `counts` (`n_games`, and `n_series`: series with at least one game in the window) and the blocks `draft`, `fearless`, `macro`, `bridge`, exactly as the metric functions return them |
 
 Privacy rule: only aggregates with their `n`; no game or series ids, timestamps, events or per-game rows. The draft
-`players` table is left out (it is keyed by raw player ids and the cache has no names). `team_id` is the one id kept,
+`players` table is published by `player_name` (public pro handles), never by `player_id`. `team_id` is the one id kept,
 as the key and file name. `check_snapshot` runs after every build and removes the files it just wrote if it finds a
 forbidden key (`game_id`, `series_id`, `seq`, `player_id`, `started_at`, ...), a date-like value other than
 `built_on`, a list of more than 10 plain values, a non-JSON file, or a total size over 15 MB. Rebuilding replaces

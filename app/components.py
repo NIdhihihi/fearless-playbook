@@ -8,6 +8,7 @@ from pathlib import Path
 
 import streamlit as st
 
+import charts
 import display as d
 import snapshot_loader as loader
 from fearless_playbook.config import snapshot_dir
@@ -115,6 +116,54 @@ def metric_card(value: float | None, unit: str, n: int, baseline: float | None =
             else f'<div class="fp-baseline">League: {_e(d.format_value(baseline, unit))}</div>')
     _html(f'<div class="fp-card{thin}"><div class="fp-value">{_e(shown)}</div>{caption}'
           f'<div class="fp-n">{_e(d.n_text(n))}</div>{base}</div>')
+
+
+def _table(headers: list[str], body: list[tuple[bool, list[str]]]) -> str:
+    """An HTML table with real headers. Each body item is (thin, cells); thin rows are grey."""
+    head = "".join(f'<th scope="col">{_e(text)}</th>' for text in headers)
+    rows = "".join(("<tr class='fp-row-thin'>" if thin else "<tr>")
+                   + "".join(f"<td>{_e(cell)}</td>" for cell in cells) + "</tr>" for thin, cells in body)
+    return f'<table class="fp-table"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>'
+
+
+def draft_table(rows: list[dict], title: str, help_text: str | None = None) -> None:
+    """A bar chart and a table of draft rows (champion, count, share, games). Thin rows are grey.
+
+    `rows` come from display.draft_rows. An empty table says so instead of drawing nothing.
+    """
+    st.subheader(title)
+    if help_text:
+        st.caption(help_text)
+    if not rows:
+        empty_state(f"No {title.lower()} in this window. Pick another window in the sidebar.")
+        return
+    st.plotly_chart(charts.bar_figure(rows, title), use_container_width=True,
+                    config={"displayModeBar": False})
+    body = [(row["thin"], [row["champion"], row["count_text"], row["rate_text"], row["n_text"]]) for row in rows]
+    _html(_table(["Champion", "Count", "Share of games", "Sample"], body))
+    if any(row["thin"] for row in rows):
+        _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
+
+
+def player_pool_table(players: list[dict] | None) -> None:
+    """One row per player: name, role, games and the top champions with counts. Thin players are grey.
+
+    A snapshot without `players` (built before names) gets a rebuild note instead of a table.
+    """
+    st.subheader("Player pools")
+    if players is None:
+        empty_state("This snapshot has no player pools. Rebuild it with: python -m fearless_playbook.snapshot")
+        return
+    rows = d.player_rows(players)
+    if not rows:
+        empty_state("No player pools in this window. Pick another window in the sidebar.")
+        return
+    st.caption("The champions each player was seen on, with games played on each. "
+               "A role is shown only when it is reliable; otherwise it reads 'Role unclear'.")
+    body = [(row["thin"], [row["name"], row["role"], row["n_text"], row["champions"]]) for row in rows]
+    _html(_table(["Player", "Role", "Sample", "Champions (games)"], body))
+    if any(row["thin"] for row in rows):
+        _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
 
 
 def _badge_html(key: str) -> str:

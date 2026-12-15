@@ -309,6 +309,13 @@ def test_build_roles_adds_player_champion():
     assert roles["champion"].isna().tolist() == [False, False, True, True, True]
 
 
+def test_build_roles_carries_player_name_only_when_the_roster_has_it():
+    rosters = _team("g").assign(player_name=[f"Name{s}" for s in range(5)])
+    roles = build_roles(rosters, pd.DataFrame())
+    assert roles["player_name"].tolist() == [f"Name{s}" for s in range(5)]
+    assert "player_name" not in build_roles(_team("g"), pd.DataFrame()).columns
+
+
 def test_build_cache_writes_role_columns_and_prints_the_role_report(tmp_path, monkeypatch, capsys):
     """Whole build on invented files: one valid game, so there is no ordered reference yet."""
     (tmp_path / "meta").mkdir()
