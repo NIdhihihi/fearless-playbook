@@ -9,8 +9,7 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 
 > **Status:** the data pipeline is done: extractor, cleaning, roles, game order, data checks
 > and tests, the draft, Fearless pool, macro and bridge metrics, the statistics helpers (`stats.py`)
-> and the snapshot builder (`snapshot.py`). The Streamlit app skeleton is built (sidebar, shared components,
-> placeholder pages); the page content is next (see `BACKLOG.md` and `TASKS.md`).
+> and the snapshot builder (`snapshot.py`). The Streamlit app is partly built (sidebar, shared components,\n> the Opponent overview page, placeholder pages for the rest); the other pages are next (see `BACKLOG.md` and `TASKS.md`).
 
 ## What it does (target)
 

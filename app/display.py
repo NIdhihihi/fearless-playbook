@@ -38,8 +38,34 @@ def is_thin(n: int | None) -> bool:
     return n is None or n < MIN_N
 
 
+def thin_note() -> str:
+    return f"Under {MIN_N} games: shown for reference, not as an insight."
+
+
 def n_text(n: int) -> str:
     return f"in {n} game" + ("" if n == 1 else "s")
+
+
+def games_text(n: int) -> str:
+    return f"{n} game" + ("" if n == 1 else "s")
+
+
+def series_text(n: int | None) -> str:
+    """'9 series' ('1 series'); None means the snapshot was built before series counts existed."""
+    return "series: rebuild the snapshot" if n is None else f"{n} series"
+
+
+def overview_header(team_name: str | None, window_label: str, n_games: int, n_series: int | None) -> dict:
+    """The overview header: team name, a facts line (games, series, window) and a thin-sample flag."""
+    return {"title": team_name or "Unknown team",
+            "facts": f"{games_text(n_games)} \u00b7 {series_text(n_series)} \u00b7 {window_label}",
+            "thin": is_thin(n_games)}
+
+
+def filter_note(team_name: str | None, window_label: str) -> str:
+    """Which filters are in force. League and patch filters do not exist yet, and the note says so."""
+    return (f"Filters: team {team_name or 'Unknown team'}, {window_label.lower()}. "
+            "All leagues and patches are included (there is no league or patch filter yet).")
 
 
 def _signed(text: str, value: float) -> str:

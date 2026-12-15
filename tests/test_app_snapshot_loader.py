@@ -4,7 +4,7 @@ import json
 import pytest
 
 from snapshot_loader import (SnapshotError, default_team_id, load_league, load_manifest, load_team,
-                             team_options, window_block)
+                             team_options, window_block, window_counts)
 
 BLOCKS = {"draft": {"n_games": 3}, "fearless": {}, "macro": {}, "bridge": {}}
 TEAMS = [{"team_id": "t2", "team_name": "bravo", "n_games": 30},
@@ -74,6 +74,27 @@ def test_window_block_returns_the_four_blocks(root):
         window_block(team, "last_10")
     with pytest.raises(SnapshotError, match="Unknown window"):
         window_block(team, "last_5")
+
+
+def test_window_counts_reads_both_numbers():
+    team = {"team_id": "t1", "windows": {"all": {"counts": {"n_games": 20, "n_series": 9}},
+                                         "last_10": {"counts": {"n_games": 10, "n_series": 5}}}}
+    assert window_counts(team, "all") == {"n_games": 20, "n_series": 9}
+    assert window_counts(team, "last_10") == {"n_games": 10, "n_series": 5}
+
+
+def test_window_counts_of_an_old_snapshot_has_games_and_no_series():
+    team = {"team_id": "t1", "windows": {"all": {"draft": {"n_games": 12}}, "last_10": {}}}
+    assert window_counts(team, "all") == {"n_games": 12, "n_series": None}
+    assert window_counts(team, "last_10") == {"n_games": 0, "n_series": None}
+
+
+def test_window_counts_rejects_an_unknown_or_missing_window(root):
+    team = load_team(root, "t1")
+    with pytest.raises(SnapshotError, match="Unknown window"):
+        window_counts(team, "last_5")
+    with pytest.raises(SnapshotError, match="no 'last_10' window"):
+        window_counts(team, "last_10")
 
 
 def test_window_block_with_empty_window_gives_none_blocks():

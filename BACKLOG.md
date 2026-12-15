@@ -106,7 +106,7 @@ Reads only `snapshot/`. No access to the cache.
 - Components in `app/components.py`: `metric_card(value, unit, n, baseline)`, `confidence_badge(label)`, `thin_sample(value, n)` (grey), `bridge_card(result)`, `empty_state(message)`.
 - Done when: tests on formatting and label logic; the app starts with the snapshot and shows the team selector.
 
-### C2. Opponent overview page
+### C2. Opponent overview page (done)
 - Header with team name, games, series, window; a short note listing the filters used.
 - Done when: switching team or window updates the header.
 

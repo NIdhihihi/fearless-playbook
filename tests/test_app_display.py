@@ -2,8 +2,8 @@
 import pytest
 
 from display import (MINUS, NO_DATA, OUTCOME_KIND, badge_key, badge_tooltip, bridge_sentence,
-                     bridge_view, condition_text, format_change, format_interval, format_value,
-                     is_thin, n_text, outcome_text)
+                     bridge_view, condition_text, filter_note, format_change, format_interval, format_value,
+                     games_text, is_thin, n_text, outcome_text, overview_header, series_text)
 from fearless_playbook.constants import OUTCOMES
 
 
@@ -22,6 +22,43 @@ def test_is_thin(n, thin):
 def test_n_text_pluralises():
     assert n_text(18) == "in 18 games"
     assert n_text(1) == "in 1 game"
+
+
+@pytest.mark.parametrize("n, text", [(0, "0 games"), (1, "1 game"), (20, "20 games")])
+def test_games_text_pluralises(n, text):
+    assert games_text(n) == text
+
+
+@pytest.mark.parametrize("n, text", [(0, "0 series"), (1, "1 series"), (9, "9 series"),
+                                     (None, "series: rebuild the snapshot")])
+def test_series_text(n, text):
+    assert series_text(n) == text
+
+
+def test_overview_header_names_team_games_series_and_window():
+    header = overview_header("Cloud9 Kia", "Last 20 games", 20, 9)
+    assert header == {"title": "Cloud9 Kia", "facts": "20 games \u00b7 9 series \u00b7 Last 20 games",
+                      "thin": False}
+
+
+def test_overview_header_singular_thin_and_missing_series():
+    one = overview_header("Team X", "All games", 1, 1)
+    assert one["facts"] == "1 game \u00b7 1 series \u00b7 All games" and one["thin"] is True
+    assert overview_header("Team X", "All games", 8, 3)["thin"] is False  # 8 is not thin
+    old = overview_header("Team X", "All games", 12, None)
+    assert old["facts"] == "12 games \u00b7 series: rebuild the snapshot \u00b7 All games"
+
+
+def test_overview_header_without_a_team_name_does_not_crash():
+    assert overview_header(None, "All games", 3, 1)["title"] == "Unknown team"
+    assert "team Unknown team," in filter_note(None, "All games")
+
+
+def test_filter_note_names_team_window_and_the_missing_league_and_patch_filters():
+    assert filter_note("Cloud9 Kia", "Last 20 games") == (
+        "Filters: team Cloud9 Kia, last 20 games. "
+        "All leagues and patches are included (there is no league or patch filter yet).")
+    assert filter_note("T1", "All games").startswith("Filters: team T1, all games.")
 
 
 @pytest.mark.parametrize("value, kind, text", [

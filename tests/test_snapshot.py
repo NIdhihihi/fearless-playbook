@@ -11,8 +11,8 @@ from fearless_playbook.metrics.bridge import league_bridge, team_bridge
 from fearless_playbook.metrics.draft import team_draft_metrics
 from fearless_playbook.metrics.fearless import team_fearless_metrics
 from fearless_playbook.metrics.macro import league_macro, team_macro
-from fearless_playbook.snapshot import (build_snapshot, check_snapshot, clean, main, team_file, team_ids,
-                                        write_snapshot)
+from fearless_playbook.snapshot import (_window_counts, build_snapshot, check_snapshot, clean, main, team_file,
+                                        team_ids, write_snapshot)
 from fearless_playbook.windows import WINDOWS
 
 BUILT_ON = "2026-01-15"
@@ -83,13 +83,30 @@ def test_the_snapshot_has_a_manifest_a_league_file_and_one_file_per_team(files, 
                                  {"team_id": "Z", "team_name": "Team Z", "n_games": 3}]
 
 
-def test_each_team_file_has_the_four_blocks_for_every_window(files):
+def test_each_team_file_has_counts_and_the_four_blocks_for_every_window(files):
     for team_id in ("T1", "X", "Z"):
         content = files[f"teams/{team_id}.json"]
         assert (content["team_id"], content["team_name"]) == (team_id, NAMES[team_id])
         assert list(content["windows"]) == list(WINDOWS)
         for block in content["windows"].values():
-            assert sorted(block) == ["bridge", "draft", "fearless", "macro"]
+            assert sorted(block) == ["bridge", "counts", "draft", "fearless", "macro"]
+
+
+@pytest.mark.parametrize("team_id, window, n_games, n_series", [
+    ("T1", "all", 12, 4), ("T1", "last_20", 12, 4), ("T1", "last_10", 10, 4),  # last_10 starts inside a series
+    ("X", "all", 15, 5), ("X", "last_10", 10, 4), ("Z", "last_10", 3, 1), ("nobody", "all", 0, 0)])
+def test_window_counts_are_exact_games_and_series_with_a_game_in_the_window(world, team_id, window, n_games,
+                                                                          n_series):
+    assert _window_counts(world[0], team_id, window) == {"n_games": n_games, "n_series": n_series}
+
+
+def test_snapshot_counts_match_the_window_and_leak_no_id(files):
+    for window in WINDOWS:
+        counts = files["teams/T1.json"]["windows"][window]["counts"]
+        assert sorted(counts) == ["n_games", "n_series"]
+        assert counts["n_games"] == files["teams/T1.json"]["windows"][window]["draft"]["n_games"]
+        assert all(type(value) is int for value in counts.values())
+    assert files["teams/Z.json"]["windows"]["all"]["counts"] == {"n_games": 3, "n_series": 1}
 
 
 def test_team_blocks_equal_the_direct_metric_outputs(files, world):

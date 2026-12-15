@@ -29,7 +29,7 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
   `metrics/draft.py` (draft metrics, with an aggregate-only CLI), `metrics/fearless.py`, `metrics/macro.py`,
   `metrics/bridge.py` (denial, Game 1, side and champion comparisons, with an aggregate-only CLI),
   `snapshot.py` (writes the committed `snapshot/` JSON folder, with a privacy check).
-- `app/` (Streamlit, reads only `snapshot/`): `Home.py` and `pages/` (placeholders for C2 to C7), `components.py` (cards, badge, sidebar, cached loads), `display.py` and `snapshot_loader.py` (pure, no Streamlit), `style.css`. Theme in `.streamlit/config.toml`. Install with `pip install -e ".[dev,app]"`, run with `streamlit run app/Home.py`.
+- `app/` (Streamlit, reads only `snapshot/`): `Home.py` and `pages/` (the Opponent overview page is built; C3 to C7 are placeholders), `components.py` (cards, badge, sidebar, cached loads), `display.py` and `snapshot_loader.py` (pure, no Streamlit), `style.css`. Theme in `.streamlit/config.toml`. Install with `pip install -e ".[dev,app]"`, run with `streamlit run app/Home.py`.
 - `tests/`: pytest; use the invented feed in `tests/synth.py`.
 - `scripts/`: data-safety scripts. `cache/` and the data clone are local only.
 

@@ -12,6 +12,7 @@ html, body, [class*="st-"], .stApp {
   margin-bottom: 1rem;
 }
 .fp-value { font-size: 2.2rem; font-weight: 700; line-height: 1.1; color: #E6EDF7; }
+.fp-title { font-size: 1.8rem; font-weight: 700; line-height: 1.2; color: #E6EDF7; }
 .fp-caption { font-size: 0.95rem; color: #C5CEDC; }
 .fp-n { font-size: 0.9rem; color: #C5CEDC; margin-top: 0.35rem; }
 .fp-baseline { font-size: 0.9rem; color: #9AA6B8; margin-top: 0.35rem; }
@@ -20,6 +21,7 @@ html, body, [class*="st-"], .stApp {
 /* Thin sample (under 8 games): grey, never highlighted */
 .fp-thin .fp-value { color: #9AA6B8; font-weight: 500; }
 .fp-thin { border-style: dashed; }
+.fp-thin .fp-caption { color: #9AA6B8; }
 .fp-note { font-size: 0.9rem; color: #9AA6B8; margin-top: 0.35rem; }
 
 .fp-badge {

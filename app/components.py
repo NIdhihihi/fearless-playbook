@@ -89,7 +89,15 @@ def thin_sample(value: str, n: int) -> None:
     """A grey value with a note. A thin sample is never highlighted and never a recommendation."""
     _html(f'<div class="fp-card fp-thin"><div class="fp-value">{_e(value)}</div>'
           f'<div class="fp-n">{_e(d.n_text(n))}</div>'
-          f'<div class="fp-note">Under {d.MIN_N} games: shown for reference, not as an insight.</div></div>')
+          f'<div class="fp-note">{_e(d.thin_note())}</div></div>')
+
+
+def overview_header(team_name: str | None, window_label: str, n_games: int, n_series: int | None) -> None:
+    """Header card of the overview page: team, games, series and window. Grey and dashed when thin."""
+    head = d.overview_header(team_name, window_label, n_games, n_series)
+    note = f'<div class="fp-note">{_e(d.thin_note())}</div>' if head["thin"] else ""
+    _html(f'<div class="fp-card{" fp-thin" if head["thin"] else ""}"><div class="fp-title">{_e(head["title"])}</div>'
+          f'<div class="fp-caption">{_e(head["facts"])}</div>{note}</div>')
 
 
 def metric_card(value: float | None, unit: str, n: int, baseline: float | None = None) -> None:

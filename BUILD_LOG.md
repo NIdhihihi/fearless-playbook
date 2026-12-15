@@ -38,3 +38,7 @@
 - B7 real-data run: cache rebuilt (1,697 games, 10,182 team_nw rows); snapshot wrote 44 teams, 46 files, 2.71 MB and the privacy check passed. Next task: C1 (app skeleton and shared components).
 - C1 done: Streamlit skeleton in app/ (navy theme, team and window sidebar, metric_card, confidence_badge, thin_sample, bridge_card, empty_state, six placeholder pages for C2 to C7); pure display.py and snapshot_loader.py are tested without Streamlit; the app reads only snapshot/ and computes no metric.
 - C1 decisions: bridge sentences run from the reference group to the 'When' group (signs flipped from the stored a minus b); default team is the one with the most games; league and patch filters not built; app extra added to pyproject.toml; 319 tests pass. Next task: C2 (Opponent overview).
+
+## Dec 15, 2026
+- C2 done: Opponent overview page with a header (team, games, series, window) and a filter note that follow the sidebar team and window; 0 games shows the empty state, under 8 games is grey with the standard note.
+- Snapshot teams/<team_id>.json now carries counts (n_games, n_series) per window, so the page shows the window's numbers; an old snapshot shows 'series: rebuild the snapshot'. League and patch filters are still not built and the note says so; 344 tests pass. Next task: C3 (Draft tendencies page).

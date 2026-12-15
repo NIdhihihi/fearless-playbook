@@ -13,7 +13,7 @@ GRID feeds (.jsonl.zst, local)
    -> checks.py             [built]   week-1 data checks
    -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label) built
    -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
-   -> Streamlit app         [partly built] skeleton, sidebar and shared components built; the six screens are planned; reads the snapshot
+   -> Streamlit app         [partly built] skeleton, sidebar, shared components and the Opponent overview page built; the other five screens are planned; reads the snapshot
 ```
 
 ## Stack
@@ -169,7 +169,7 @@ sorted-key JSON (default folder `snapshot/`, or `FP_SNAPSHOT`). It adds no metri
 |---|---|
 | `manifest.json` | `built_on` (date only), `software_version`, `windows`, `counts` (teams, games), `teams` (`team_id`, `team_name`, `n_games`) |
 | `league.json` | `macro` (league baseline) and `bridge` per window |
-| `teams/<team_id>.json` | `team_id`, `team_name`, and per window (`all`, `last_20`, `last_10`) the blocks `draft`, `fearless`, `macro`, `bridge`, exactly as the metric functions return them |
+| `teams/<team_id>.json` | `team_id`, `team_name`, and per window (`all`, `last_20`, `last_10`) `counts` (`n_games`, and `n_series`: series with at least one game in the window) and the blocks `draft`, `fearless`, `macro`, `bridge`, exactly as the metric functions return them |
 
 Privacy rule: only aggregates with their `n`; no game or series ids, timestamps, events or per-game rows. The draft
 `players` table is left out (it is keyed by raw player ids and the cache has no names). `team_id` is the one id kept,

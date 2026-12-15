@@ -3,7 +3,7 @@ and writes them as a small folder of JSON files that the app reads instead of th
 
     snapshot/manifest.json         build date, windows, counts, software version, team list
     snapshot/league.json           league macro baseline and league bridge per window
-    snapshot/teams/<team_id>.json  one block per window: draft, fearless, macro, bridge
+    snapshot/teams/<team_id>.json  one block per window: counts, draft, fearless, macro, bridge
 
 This module adds no metric logic. Only aggregates are written: no game or series ids, no
 timestamps, no events or per-game rows, and no player ids (the draft `players` table is left out).
@@ -28,7 +28,7 @@ from .metrics.bridge import league_bridge, team_bridge
 from .metrics.draft import team_draft_metrics
 from .metrics.fearless import team_fearless_metrics
 from .metrics.macro import league_macro, team_macro
-from .windows import WINDOWS
+from .windows import WINDOWS, last_n_games
 
 DROPPED_DRAFT_KEYS = ("players",)  # raw player ids: no names in the cache, so not published
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]+")  # a team id becomes a file name
@@ -79,15 +79,25 @@ def _n_games(games: pd.DataFrame, team_id: str) -> int:
     return int(((games["team1_id"] == team_id) | (games["team2_id"] == team_id)).sum())
 
 
+def _window_counts(games: pd.DataFrame, team_id: str, window: str) -> dict:
+    """Games in the window and the series that have at least one of them. Only the two counts are kept."""
+    mine = last_n_games(games, team_id, WINDOWS[window])
+    return {"n_games": len(mine), "n_series": int(mine["series_id"].nunique())}
+
+
 def team_file(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, events: pd.DataFrame,
               team_nw: pd.DataFrame, team_id: str, leagues: dict[str, dict]) -> dict:
-    """One team's file: the four metric blocks per window. `leagues` is the league bridge per window."""
+    """One team's file: the window counts and the four metric blocks per window.
+
+    `leagues` is the league bridge per window.
+    """
     windows = {}
     for window in WINDOWS:
         draft = team_draft_metrics(games, drafts, roles, team_id, window)
         for key in DROPPED_DRAFT_KEYS:
             draft.pop(key, None)
         windows[window] = {
+            "counts": _window_counts(games, team_id, window),
             "draft": draft,
             "fearless": team_fearless_metrics(games, drafts, team_id, window),
             "macro": team_macro(games, events, team_id, window, team_nw),

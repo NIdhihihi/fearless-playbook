@@ -8,6 +8,8 @@ from fearless_playbook.config import snapshot_dir
 from fearless_playbook.constants import MIN_N
 from fearless_playbook.windows import WINDOWS
 
+from display import games_text
+
 BLOCKS = ("draft", "fearless", "macro", "bridge")
 
 
@@ -46,10 +48,6 @@ def load_team(root: Path | str | None, team_id: str) -> dict:
     return _read(path)
 
 
-def _games_text(n_games: int) -> str:
-    return f"{n_games} game" + ("" if n_games == 1 else "s")
-
-
 def team_options(manifest: dict) -> list[dict]:
     """[{team_id, label, n_games, thin}] sorted by name; a null name falls back to the team id."""
     options = []
@@ -57,7 +55,7 @@ def team_options(manifest: dict) -> list[dict]:
         name = team.get("team_name") or team["team_id"]
         n_games = int(team.get("n_games") or 0)
         thin = n_games < MIN_N
-        label = f"{name} ({_games_text(n_games)})" + (f" (under {MIN_N} games)" if thin else "")
+        label = f"{name} ({games_text(n_games)})" + (f" (under {MIN_N} games)" if thin else "")
         options.append({"team_id": team["team_id"], "name": name, "label": label,
                         "n_games": n_games, "thin": thin})
     options.sort(key=lambda option: (option["name"].casefold(), option["team_id"]))
@@ -80,3 +78,15 @@ def window_block(team: dict, window: str) -> dict:
     if block is None:
         raise SnapshotError(f"Team {team.get('team_id')!r} has no {window!r} window")
     return {key: block.get(key) for key in BLOCKS}
+
+
+def window_counts(team: dict, window: str) -> dict:
+    """{'n_games', 'n_series'} for one window. A snapshot built before `counts` gives the draft game
+    count and n_series None, so the page can still show games and ask for a rebuild."""
+    window_block(team, window)  # same checks: unknown window or missing window raises SnapshotError
+    block = team["windows"][window]
+    counts = block.get("counts")
+    if counts is None:
+        return {"n_games": int((block.get("draft") or {}).get("n_games") or 0), "n_series": None}
+    n_series = counts.get("n_series")
+    return {"n_games": int(counts.get("n_games") or 0), "n_series": None if n_series is None else int(n_series)}
