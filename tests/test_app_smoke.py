@@ -56,16 +56,33 @@ def _fearless(n_games: int) -> dict:
             "excluded_series": 1, "by_game": by_game}
 
 
+def _macro(n: int, rate: float = 0.6, time_s: float = 450) -> dict:
+    """An invented macro block over n games. A median needs 8 games behind it (as in the snapshot)."""
+    def first():
+        return {"value": rate, "count": round(rate * n), "n": n,
+                "median_s": time_s if n // 2 >= 8 else None, "n_median": n // 2}
+
+    def median(value):
+        return value if n >= 8 else None
+
+    return {"first_drake": first(), "first_herald": first(), "first_tower": first(), "first_kill": first(),
+            "grubs": {"value": 2.1333, "n": n}, "baron_first": {"value": 0.35, "count": round(0.35 * n), "n": n},
+            "game_length": {"median_s": median(1900), "n": n},
+            "gold_lead_15": {"mean": 900.0, "median": median(1250.0), "n": n},
+            "kills_lead_15": {"mean": -0.5, "median": median(-1.0), "n": n}}
+
+
 @pytest.fixture
 def snapshot(tmp_path, monkeypatch):
     (tmp_path / "teams").mkdir()
     manifest = {"built_on": "2026-01-01", "software_version": "test", "windows": ["all", "last_20", "last_10"],
                 "counts": {"teams": 3, "games": 49}, "teams": TEAMS}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    (tmp_path / "league.json").write_text(json.dumps({"macro": {}, "bridge": {}}), encoding="utf-8")
+    league = {"macro": _macro(400, rate=0.5, time_s=480), "bridge": {}}
+    (tmp_path / "league.json").write_text(json.dumps(league), encoding="utf-8")
     for team in TEAMS:
         windows = {window: {"counts": {"n_games": games, "n_series": series}, "draft": _draft(games),
-                            "fearless": _fearless(games)}
+                            "fearless": _fearless(games), "macro": _macro(games)}
                    for window, (games, series) in COUNTS[team["team_id"]].items()}
         content = {"team_id": team["team_id"], "team_name": team["team_name"], "windows": windows}
         (tmp_path / "teams" / f"{team['team_id']}.json").write_text(json.dumps(content), encoding="utf-8")
@@ -96,6 +113,7 @@ def test_missing_snapshot_shows_the_empty_state(tmp_path, monkeypatch):
 
 DRAFT = "2_Draft_tendencies.py"
 FEARLESS = "3_Fearless_pool_collapse.py"
+MACRO = "4_Macro_fingerprint.py"
 
 
 def page_text(at: AppTest) -> str:
@@ -103,7 +121,7 @@ def page_text(at: AppTest) -> str:
     return " ".join(blocks + [block.value for block in at.caption] + [block.value for block in at.subheader])
 
 
-@pytest.mark.parametrize("page", [page for page in PAGES if page not in (OVERVIEW, DRAFT, FEARLESS)])
+@pytest.mark.parametrize("page", [page for page in PAGES if page not in (OVERVIEW, DRAFT, FEARLESS, MACRO)])
 def test_every_placeholder_page_runs_with_the_sidebar(snapshot, page):
     at = run(f"pages/{page}")
     assert not at.exception
@@ -317,6 +335,80 @@ def test_switching_team_and_window_updates_the_fearless_page(snapshot):
     assert not at.exception and "20 games in this window" in page_text(at)
     at.sidebar.selectbox[0].select("t1").run()
     assert "7 games in this window" in page_text(at) and "Alpha" in page_text(at)
+
+
+def _macro_page(selection: dict | None = None) -> AppTest:
+    at = run(f"pages/{MACRO}")
+    if selection:
+        if "team" in selection:
+            at.sidebar.selectbox[0].select(selection["team"])
+        if "window" in selection:
+            at.sidebar.radio[0].set_value(selection["window"])
+        at.run()
+    return at
+
+
+TITLES = ["First drake", "First herald", "First tower", "First kill", "Void grubs", "Baron first",
+          "Game length", "Gold lead at 15:00", "Kills lead at 15:00"]
+
+
+def test_macro_page_shows_nine_cards_with_values_n_and_league_baselines(snapshot):
+    at = _macro_page()
+    assert not at.exception
+    assert [title.value for title in at.title] == ["How do their games start?"]
+    text = page_text(at)
+    assert all(title in text for title in TITLES) and text.count('<div class="fp-card"') == 9
+    assert "Bravo" in text and "30 games in this window" in text and "no league or patch filter yet" in text
+    assert "in 30 games" in text and "in 15 games" in text  # rates, and the games behind each median time
+    assert "60%" in text and "7:30" in text and "2.1 grubs" in text and "31:40" in text
+    assert "+1,250 gold" in text and "\u22121 kills" in text
+    assert "League: 50%" in text and "League: 8:00" in text and "League: 2.1 grubs" in text
+    assert "all teams and all games" in text and "Association, not cause" in text
+    assert 'class="fp-line fp-line-thin"' not in text  # nothing is thin for 30 games
+
+
+def test_a_thin_team_is_grey_with_the_standard_note_and_no_baseline_on_the_macro_page(snapshot):
+    text = page_text(_macro_page({"team": "t1"}))
+    assert "Alpha" in text and "in 7 games" in text and "Under 8 games" in text
+    assert "fp-line-thin" in text and 'class="fp-baseline"' not in text
+
+
+def test_a_short_window_greys_the_median_times_but_not_the_rates(snapshot):
+    at = _macro_page({"window": "last_10"})
+    text = page_text(at)
+    assert not at.exception and "in 10 games" in text and "in 5 games" in text  # rate n, then median n
+    assert "Not enough data" in text and "fp-line-thin" in text and "League: 50%" in text
+    assert "League: 8:00" not in text  # the thin time has no baseline
+
+
+def test_switching_the_window_changes_the_games_shown_on_the_macro_page(snapshot):
+    at = _macro_page()
+    assert "in 30 games" in page_text(at)
+    at.sidebar.radio[0].set_value("last_20").run()
+    assert not at.exception and "in 20 games" in page_text(at) and "in 30 games" not in page_text(at)
+    at.sidebar.selectbox[0].select("t1").run()
+    assert "in 7 games" in page_text(at) and "Alpha" in page_text(at)
+
+
+def test_macro_page_window_with_no_games_shows_the_empty_state_naming_the_filter(snapshot):
+    text = page_text(_macro_page({"team": "t3", "window": "last_10"}))
+    assert "Nothing to show" in text and "Last 10 games" in text and "First drake" not in text
+
+
+def test_an_old_snapshot_without_macro_asks_for_a_rebuild(snapshot):
+    _rewrite_fearless(snapshot, lambda block: block.pop("macro"))
+    at = _macro_page()
+    text = page_text(at)
+    assert not at.exception and "no macro data" in text and "python -m fearless_playbook.snapshot" in text
+    assert "First drake" not in text
+
+
+def test_a_missing_league_baseline_still_shows_the_team_numbers_with_a_note(snapshot):
+    (snapshot / "league.json").write_text(json.dumps({"macro": {}, "bridge": {}}), encoding="utf-8")
+    at = _macro_page()
+    text = page_text(at)
+    assert not at.exception and "60%" in text and "no league baseline" in text
+    assert 'class="fp-baseline"' not in text and "all teams and all games" not in text
 
 
 def test_selection_follows_the_user_across_pages(snapshot):

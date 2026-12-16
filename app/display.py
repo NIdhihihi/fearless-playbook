@@ -26,7 +26,7 @@ OUTCOME_TEXT = {"first_drake": "how often they take the first drake",
                 "game_length": "the median game length",
                 "win_rate": "their win rate"}
 CAPTIONS = {"rate": "of games", "seconds": "min:sec", "kills": "kill lead at 15:00",
-            "towers": "tower lead at 15:00", "gold": "gold lead at 15:00"}
+            "towers": "tower lead at 15:00", "gold": "gold lead at 15:00", "grubs": "per game"}
 BADGES = {"strong": "Strong", "suggestive": "Suggestive", "no_clear_difference": "No clear difference",
           "not_enough_data": NO_DATA}
 
@@ -40,6 +40,30 @@ PHASE_HELP = {1: "Ban round 1: the first bans, made before the sixth champion is
               2: "Ban round 2: the bans made after the first six champions are picked."}
 PLAYER_CHAMPIONS = 5  # champions shown per player
 FEARLESS_KEYS = ("usual_picks", "by_game")
+MACRO_KEYS = ("first_drake", "first_herald", "first_tower", "first_kill", "grubs", "baron_first",
+              "game_length", "gold_lead_15", "kills_lead_15")
+# One line is (label, value field, n field, kind). A first-objective card has a rate and a median time.
+FIRST_LINES = ("Took it first", "value", "n", "rate"), ("Median time", "median_s", "n_median", "seconds")
+MACRO_ROWS = (
+    ("first_drake", "First drake", "Drake: a neutral monster; killing it gives the whole team lasting bonuses.",
+     FIRST_LINES),
+    ("first_herald", "First herald", "Herald: a neutral monster that helps the team smash towers early.",
+     FIRST_LINES),
+    ("first_tower", "First tower", "The first enemy tower the team destroyed in a game.", FIRST_LINES),
+    ("first_kill", "First kill", "The first champion kill of a game.", FIRST_LINES)), (
+    ("grubs", "Void grubs", "Small neutral monsters killed early; they help the team's attack on towers.",
+     (("Average", "value", "n", "grubs"),)),
+    ("baron_first", "Baron first",
+     "Baron: the biggest neutral monster, taken late; a large power boost for the team that kills it.",
+     (("Took it first", "value", "n", "rate"),)),
+    ("game_length", "Game length", "How long a game lasts from start to finish.",
+     (("Median", "median_s", "n", "seconds"),))), (
+    ("gold_lead_15", "Gold lead at 15:00",
+     "Extra gold earned at the 15-minute mark; positive means the team is ahead.",
+     (("Median lead", "median", "n", "gold"),)),
+    ("kills_lead_15", "Kills lead at 15:00",
+     "Extra champion kills at the 15-minute mark; positive means the team is ahead.",
+     (("Median lead", "median", "n", "kills"),)))
 FALLBACK_FIRST_GAME = 3  # the fallbacks table starts at Game 3
 NO_NAME = "Name unknown"
 NO_ROLE = "Role unclear"
@@ -130,6 +154,48 @@ def fallback_sections(by_game: list[dict] | None, first_game: int = FALLBACK_FIR
             for row in by_game or [] if row["game_number"] >= first_game]
 
 
+def has_macro(block: dict | None) -> bool:
+    """False for a snapshot built before the macro block existed (the page then asks for a rebuild)."""
+    return bool(block) and all(key in block for key in MACRO_KEYS)
+
+
+def baseline_note() -> str:
+    return ("League: all teams and all games in the snapshot. It does not change with the window, "
+            "so a short window is compared with the full league record.")
+
+
+def no_baseline_note() -> str:
+    return "This snapshot has no league baseline, so the team's numbers are shown on their own."
+
+
+def median_note() -> str:
+    return (f"A median time needs {MIN_N} games where the team was first, so short windows often show "
+            f"'{NO_DATA}' for the time.")
+
+
+def _macro_line(label: str, field: str, n_field: str, kind: str, team: dict, league: dict) -> dict:
+    """One number on a card. Thin when its own n is under MIN_N or the snapshot stored no value (a null
+    median). A thin value shows no league baseline; a missing league value shows none either."""
+    value, n = team.get(field), int(team.get(n_field) or 0)
+    thin = value is None or is_thin(n)
+    baseline = league.get(field)
+    return {"label": label, "kind": kind, "value": value, "n": n, "baseline": baseline,
+            "value_text": format_value(value, kind), "n_text": n_text(n),
+            "baseline_text": None if thin or baseline is None else format_value(baseline, kind),
+            "thin": thin}
+
+
+def macro_cards(team: dict, league: dict | None) -> list[list[dict]]:
+    """Three rows of macro cards (4, 3 and 2 cards) from a team's macro block and the league macro block.
+
+    A card is {title, help, lines}; see `_macro_line`. `league` may be None or empty: no baselines.
+    """
+    league = league or {}
+    return [[{"title": title, "help": help_text,
+              "lines": [_macro_line(*line, team[key], league.get(key) or {}) for line in lines]}
+             for key, title, help_text, lines in row] for row in MACRO_ROWS]
+
+
 def usual_pick_rows(block: dict) -> list[dict]:
     return draft_rows(block.get("usual_picks"))
 
@@ -191,12 +257,15 @@ def _plain(value: float) -> str:
 def format_value(value: float | None, kind: str) -> str:
     """A value as the coach reads it: 62%, 7:30, +2 kills, +1,250 gold. None gives 'Not enough data'.
 
-    A kind that is not one of rate, seconds, kills, towers, gold is shown as a plain number plus the kind.
+    A kind that is not one of rate, seconds, kills, towers, gold, grubs is shown as a plain number plus
+    the kind. Grubs show one decimal (2.1 grubs).
     """
     if value is None:
         return NO_DATA
     if kind == "rate":
         return f"{value * 100:.0f}%"
+    if kind == "grubs":
+        return f"{value:.1f} grubs"
     if kind == "seconds":
         return _signed(_clock(value), value) if value < 0 else _clock(value)
     if kind in ("kills", "towers"):

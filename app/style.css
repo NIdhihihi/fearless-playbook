@@ -24,6 +24,13 @@ html, body, [class*="st-"], .stApp {
 .fp-thin .fp-caption { color: #9AA6B8; }
 .fp-note { font-size: 0.9rem; color: #9AA6B8; margin-top: 0.35rem; }
 
+/* Macro cards: one or two numbers per card; a thin number is grey without a dashed border */
+.fp-card-title { font-size: 1.1rem; font-weight: 700; color: #E6EDF7; }
+.fp-line { margin-top: 0.75rem; }
+.fp-line-label { font-size: 0.9rem; color: #C5CEDC; }
+.fp-line + .fp-line .fp-value { font-size: 1.6rem; }
+.fp-line-thin .fp-value { color: #9AA6B8; font-weight: 500; }
+
 .fp-badge {
   display: inline-block;
   font-size: 0.85rem;

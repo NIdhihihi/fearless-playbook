@@ -30,7 +30,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 ## Week 3 (Dec 22 to 28): macro layer and the bridge. Gate: two defensible bridge insights
 
 - [ ] Objective timings, priority and game length
-- [ ] Macro fingerprint screen with league baselines
+- [x] Macro fingerprint screen with league baselines (C5)
 - [ ] Bridge: conditions, outcomes, intervals, labels
 - [ ] Decision on Dec 28: fall back to honest correlations if no insight is strong enough
 

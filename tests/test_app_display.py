@@ -1,10 +1,11 @@
 """App display helpers: formatting, badge names and the plain-language bridge text (invented numbers)."""
 import pytest
 
-from display import (DRAFT_KEYS, MINUS, NO_DATA, NO_NAME, NO_ROLE, OUTCOME_KIND, badge_key, badge_tooltip,
+from display import (DRAFT_KEYS, MACRO_KEYS, MINUS, NO_DATA, NO_NAME, NO_ROLE, OUTCOME_KIND, badge_key,
+                     badge_tooltip, baseline_note,
                      bridge_sentence, bridge_view, collapse_points, condition_text, draft_rows, excluded_text,
                      fallback_sections, filter_note, format_change, format_interval, format_value, games_text,
-                     has_draft_tables, has_fearless, hidden_note, is_thin, n_text, outcome_text,
+                     has_draft_tables, has_fearless, has_macro, hidden_note, is_thin, macro_cards, n_text, outcome_text,
                      overview_header, phase_help, player_rows, role_text, series_text, side_games, side_rows,
                      usual_pick_rows)
 from fearless_playbook.constants import OUTCOMES
@@ -68,7 +69,8 @@ def test_filter_note_names_team_window_and_the_missing_league_and_patch_filters(
     (0.6, "rate", "60%"), (0.0, "rate", "0%"), (450, "seconds", "7:30"), (65, "seconds", "1:05"),
     (2, "kills", "+2 kills"), (1.5, "towers", "+1.5 towers"), (-0.5, "kills", f"{MINUS}0.5 kills"),
     (0, "kills", "0 kills"), (1250, "gold", "+1,250 gold"), (-300, "gold", f"{MINUS}300 gold"),
-    (None, "rate", NO_DATA), (None, "gold", NO_DATA)])
+    (2.1333, "grubs", "2.1 grubs"), (0, "grubs", "0.0 grubs"),
+    (None, "rate", NO_DATA), (None, "gold", NO_DATA), (None, "grubs", NO_DATA)])
 def test_format_value(value, kind, text):
     assert format_value(value, kind) == text
 
@@ -263,3 +265,97 @@ def test_not_enough_data_gives_counts_and_no_claim():
     view = bridge_view(thin)
     assert view["change"] is None and view["ci_low"] is None and view["ci_high"] is None
     assert view["league_change"] == pytest.approx(-0.1)  # the league baseline is still known
+
+
+def _first(value, n, median_s, n_median) -> dict:
+    return {"value": value, "count": round(value * n), "n": n, "median_s": median_s, "n_median": n_median}
+
+
+def _macro(**changes) -> dict:
+    """An invented macro block (the snapshot shape)."""
+    base = {"first_drake": _first(0.6, 20, 450, 12), "first_herald": _first(0.5, 20, None, 5),
+            "first_tower": _first(0.55, 20, 780, 11), "first_kill": _first(0.5, 20, 200, 10),
+            "grubs": {"value": 2.1333, "n": 20}, "baron_first": {"value": 0.35, "count": 7, "n": 20},
+            "game_length": {"median_s": 1900, "n": 20},
+            "gold_lead_15": {"mean": 900.0, "median": 1250.0, "n": 18},
+            "kills_lead_15": {"mean": -0.5, "median": -1.0, "n": 20}}
+    return {**base, **changes}
+
+
+def _league() -> dict:
+    return _macro(first_drake=_first(0.5, 400, 480, 190), grubs={"value": 2.0, "n": 400})
+
+
+def test_has_macro_needs_every_key():
+    assert has_macro(_macro()) is True
+    assert has_macro({}) is False and has_macro(None) is False
+    assert has_macro({k: v for k, v in _macro().items() if k != MACRO_KEYS[-1]}) is False
+
+
+def test_macro_cards_are_three_rows_of_4_3_and_2_in_the_agreed_order():
+    rows = macro_cards(_macro(), _league())
+    assert [len(row) for row in rows] == [4, 3, 2]
+    assert [c["title"] for row in rows for c in row] == [
+        "First drake", "First herald", "First tower", "First kill", "Void grubs", "Baron first",
+        "Game length", "Gold lead at 15:00", "Kills lead at 15:00"]
+    assert all(card["help"] for row in rows for card in row)
+
+
+def test_a_first_objective_card_has_a_rate_line_and_a_median_time_line_with_baselines():
+    rate, median = macro_cards(_macro(), _league())[0][0]["lines"]
+    assert (rate["value_text"], rate["n_text"], rate["baseline_text"], rate["thin"]) == (
+        "60%", "in 20 games", "50%", False)
+    assert (median["value_text"], median["n_text"], median["baseline_text"], median["thin"]) == (
+        "7:30", "in 12 games", "8:00", False)
+
+
+def test_a_null_median_is_thin_while_the_rate_stays_normal():
+    card = macro_cards(_macro(), _league())[0][1]  # herald: median null below 8 games in the snapshot
+    rate, median = card["lines"]
+    assert rate["thin"] is False and rate["value_text"] == "50%"
+    assert median["thin"] is True and median["value_text"] == NO_DATA and median["n_text"] == "in 5 games"
+    assert median["baseline_text"] is None  # no baseline next to a thin value
+
+
+def test_the_median_is_shown_at_exactly_8_games_and_thin_at_7_with_a_stored_value():
+    shown = macro_cards(_macro(first_kill=_first(0.5, 20, 200, 8)), None)[0][3]["lines"][1]
+    assert shown["thin"] is False and shown["value_text"] == "3:20"
+    thin = macro_cards(_macro(first_kill=_first(0.5, 20, 200, 7)), None)[0][3]["lines"][1]
+    assert thin["thin"] is True  # judged by its own n, even if a value were stored
+
+
+def test_a_rate_or_grubs_mean_under_8_games_is_thin_and_has_no_baseline():
+    block = _macro(first_drake=_first(0.5, 6, None, 0), grubs={"value": 1.5, "n": 7})
+    rows = macro_cards(block, _league())
+    drake, grubs = rows[0][0]["lines"][0], rows[1][0]["lines"][0]
+    assert drake["thin"] is True and drake["n_text"] == "in 6 games" and drake["baseline_text"] is None
+    assert grubs["thin"] is True and grubs["value_text"] == "1.5 grubs"
+    assert macro_cards(block, _league())[1][1]["lines"][0]["thin"] is False  # baron, n = 20
+
+
+def test_single_line_cards_use_the_right_field_and_kind():
+    rows = macro_cards(_macro(), _league())
+    grubs, baron, length = (c["lines"][0] for c in rows[1])
+    assert (grubs["value_text"], grubs["baseline_text"], grubs["kind"]) == ("2.1 grubs", "2.0 grubs", "grubs")
+    assert (baron["value_text"], baron["baseline_text"]) == ("35%", "35%")
+    assert (length["value_text"], length["baseline_text"]) == ("31:40", "31:40")
+
+
+def test_leads_show_signed_text_and_their_own_n():
+    gold, kills = (c["lines"][0] for c in macro_cards(_macro(), _league())[2])
+    assert (gold["value_text"], gold["n_text"], gold["baseline_text"]) == ("+1,250 gold", "in 18 games", "+1,250 gold")
+    assert kills["value_text"] == f"{MINUS}1 kills" and kills["n_text"] == "in 20 games"
+
+
+def test_a_missing_or_empty_league_gives_no_baseline_and_no_error():
+    for league in (None, {}, {"first_drake": None}):
+        lines = [line for row in macro_cards(_macro(), league) for card in row for line in card["lines"]]
+        assert len(lines) == 13 and all(line["baseline_text"] is None for line in lines)
+    one_null = _league()
+    one_null["grubs"] = {"value": None, "n": 400}
+    rows = macro_cards(_macro(), one_null)
+    assert rows[1][0]["lines"][0]["baseline_text"] is None and rows[0][0]["lines"][0]["baseline_text"] == "50%"
+
+
+def test_baseline_note_says_it_is_all_teams_and_all_games():
+    assert "all teams and all games" in baseline_note() and "window" in baseline_note()

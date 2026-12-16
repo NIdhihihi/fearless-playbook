@@ -118,6 +118,38 @@ def metric_card(value: float | None, unit: str, n: int, baseline: float | None =
           f'<div class="fp-n">{_e(d.n_text(n))}</div>{base}</div>')
 
 
+def _macro_line_html(line: dict) -> str:
+    """One number on a macro card: label, value, n and the league baseline (never next to a thin value)."""
+    base = ("" if line["baseline_text"] is None
+            else f'<div class="fp-baseline">League: {_e(line["baseline_text"])}</div>')
+    return (f'<div class="fp-line{" fp-line-thin" if line["thin"] else ""}">'
+            f'<div class="fp-line-label">{_e(line["label"])}</div>'
+            f'<div class="fp-value">{_e(line["value_text"])}</div>'
+            f'<div class="fp-n">{_e(line["n_text"])}</div>{base}</div>')
+
+
+def macro_card(card: dict) -> None:
+    """One macro card (from display.macro_cards): title, plain-language help and one or two numbers.
+
+    Each number is judged on its own n: a thin number is grey. The card gets the dashed thin style only
+    when every number on it is thin, and the standard thin note appears once when any number is.
+    """
+    lines = card["lines"]
+    note = f'<div class="fp-note">{_e(d.thin_note())}</div>' if any(line["thin"] for line in lines) else ""
+    thin = " fp-thin" if all(line["thin"] for line in lines) else ""
+    _html(f'<div class="fp-card{thin}"><div class="fp-card-title">{_e(card["title"])}</div>'
+          f'<div class="fp-caption">{_e(card["help"])}</div>'
+          + "".join(_macro_line_html(line) for line in lines) + f'{note}</div>')
+
+
+def macro_rows(rows: list[list[dict]]) -> None:
+    """Lay out each row of macro cards side by side (at most four per row)."""
+    for row in rows:
+        for column, card in zip(st.columns(len(row)), row):
+            with column:
+                macro_card(card)
+
+
 def _table(headers: list[str], body: list[tuple[bool, list[str]]]) -> str:
     """An HTML table with real headers. Each body item is (thin, cells); thin rows are grey."""
     head = "".join(f'<th scope="col">{_e(text)}</th>' for text in headers)

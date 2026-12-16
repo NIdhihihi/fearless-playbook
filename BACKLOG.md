@@ -120,7 +120,7 @@ Reads only `snapshot/`. No access to the cache.
 - Chart of locked share by game number with `series_n` labels, and a table of top fallbacks for game 3 and later.
 - Done when: values with `series_n < 5` are hidden or greyed with an explanation.
 
-### C5. Macro fingerprint page
+### C5. Macro fingerprint page (done)
 - Cards: first drake, herald, tower, kill, grubs, Baron, game length, lead at 15:00. Each shows the team value, the league baseline, `n`.
 - Done when: medians below `MIN_N` show "not enough data".
 

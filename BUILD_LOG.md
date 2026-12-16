@@ -48,3 +48,5 @@
 ## Dec 16, 2026
 - C4 done: Fearless pool collapse page with a locked-share line per game number (n = series under each game), a usual picks table and Games 3 to 5 fallbacks.
 - C4 decisions: hidden under 5 series, fallback rows grey under 8 games; locked-share points with 5 to 7 series are shown with n, not grey; 384 tests pass, data check OK. Next task: C5 (Macro fingerprint page).
+- C5 done: Macro fingerprint page with nine cards (first drake, herald, tower and kill each show a rate and a median time; grubs, Baron first, game length, gold and kills lead at 15:00), each with n and a league baseline.
+- C5 decisions: median times under 8 games show 'Not enough data'; league baseline is all teams and all games, not per window; added a grubs display kind; tower lead and objective priority left out; 403 tests pass, data check OK. Next task: C6 (Bridge page).
