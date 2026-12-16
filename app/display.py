@@ -6,7 +6,7 @@ reference group to the situation in the "When ..." clause (see `bridge_view`).
 """
 from __future__ import annotations
 
-from fearless_playbook.constants import MIN_N, OUTCOMES, STRONG_N
+from fearless_playbook.constants import MIN_N, MIN_SERIES, OUTCOMES, STRONG_N
 from fearless_playbook.metrics.bridge import LOW_DENIAL_MAX
 
 NO_DATA = "Not enough data"
@@ -39,6 +39,8 @@ SIDE_KEYS = {"All": ("picks_all", "n_games"), "Blue": ("picks_blue", "n_games_bl
 PHASE_HELP = {1: "Ban round 1: the first bans, made before the sixth champion is picked.",
               2: "Ban round 2: the bans made after the first six champions are picked."}
 PLAYER_CHAMPIONS = 5  # champions shown per player
+FEARLESS_KEYS = ("usual_picks", "by_game")
+FALLBACK_FIRST_GAME = 3  # the fallbacks table starts at Game 3
 NO_NAME = "Name unknown"
 NO_ROLE = "Role unclear"
 
@@ -92,6 +94,54 @@ def draft_rows(rows: list[dict] | None) -> list[dict]:
              "rate": row["rate"], "rate_text": format_value(row["rate"], "rate"),
              "count_text": f"{row['count']} of {row['n_games']}", "n_text": games_text(row["n_games"]),
              "thin": is_thin(row["n_games"])} for row in rows or []]
+
+
+def has_fearless(block: dict | None) -> bool:
+    """False for a snapshot built before the Fearless block existed (the page then asks for a rebuild)."""
+    return bool(block) and all(key in block for key in FEARLESS_KEYS)
+
+
+def hidden_note() -> str:
+    return f"Fewer than {MIN_SERIES} series reached this game, so no value is shown."
+
+
+def collapse_points(by_game: list[dict] | None) -> list[dict]:
+    """One chart point per game number. A game number with no stored share is hidden (share None).
+
+    The metric already hides a game number reached by fewer than MIN_SERIES series; this only reads it.
+    """
+    return [{"game_number": row["game_number"], "series_n": row["series_n"],
+             "share": row["locked_share_of_usual"],
+             "share_text": "" if row["locked_share_of_usual"] is None
+             else format_value(row["locked_share_of_usual"], "rate"),
+             "label": f"Game {row['game_number']}", "n_label": f"n = {series_text(row['series_n'])}",
+             "hidden": row["locked_share_of_usual"] is None,
+             "note": hidden_note() if row["locked_share_of_usual"] is None else ""}
+            for row in by_game or []]
+
+
+def fallback_sections(by_game: list[dict] | None, first_game: int = FALLBACK_FIRST_GAME) -> list[dict]:
+    """Fallback rows per game number from `first_game` on. A hidden game number has no rows.
+
+    An empty `rows` on a shown game number means no game had 2 or more usual picks locked.
+    """
+    return [{"game_number": row["game_number"], "series_n": row["series_n"],
+             "hidden": row["top_fallbacks"] is None, "rows": draft_rows(row["top_fallbacks"])}
+            for row in by_game or [] if row["game_number"] >= first_game]
+
+
+def usual_pick_rows(block: dict) -> list[dict]:
+    return draft_rows(block.get("usual_picks"))
+
+
+def excluded_text(block: dict) -> str:
+    """Games and series dropped by the gap rule, or an empty string when none were."""
+    games = int(block.get("excluded_games") or 0)
+    if not games:
+        return ""
+    series = int(block.get("excluded_series") or 0)
+    return (f"{games_text(games)} in {series} series left out: games after a missing game number "
+            "are excluded.")
 
 
 def side_rows(draft: dict, side: str) -> list[dict]:

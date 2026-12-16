@@ -1,6 +1,6 @@
-"""Draft bar charts: one bar per row, thin rows grey and hatched, unit and n in the title (invented rows)."""
-from charts import ACCENT, CHART_ROWS, GREY, bar_figure, chart_title
-from display import draft_rows
+"""Draft bar charts (thin rows grey, unit and n in the title) and the collapse line (invented rows)."""
+from charts import ACCENT, CHART_ROWS, GREY, bar_figure, chart_title, collapse_figure, collapse_title
+from display import collapse_points, draft_rows
 
 
 def _rows(n_games: int, count: int = 14) -> list[dict]:
@@ -32,6 +32,34 @@ def test_title_has_unit_and_n_and_flags_an_all_thin_table():
     thin = chart_title("Bans", _rows(5, 4))
     assert "n = 5" in thin and "under 8 games" in thin
     assert bar_figure(_rows(20), "Bans").layout.title.text == "Bans (share of games, n = 20)"
+
+
+def _points(shares: list[float | None], series: list[int]) -> list[dict]:
+    return collapse_points([{"game_number": i + 1, "series_n": n, "locked_share_of_usual": share,
+                             "top_fallbacks": None} for i, (share, n) in enumerate(zip(shares, series))])
+
+
+def test_collapse_line_has_percent_values_labels_and_gaps_for_hidden_games():
+    line = collapse_figure(_points([0.0, 0.25, 0.5, None, None], [12, 10, 6, 4, 0]), "Collapse").data[0]
+    assert list(line.x) == ["Game 1", "Game 2", "Game 3", "Game 4", "Game 5"]
+    assert list(line.y) == [0.0, 25.0, 50.0, None, None]
+    assert list(line.text) == ["0%", "25%", "50%", "", ""]
+    assert line.connectgaps is False and "markers" in line.mode and line.line.shape == "linear"
+    assert line.marker.color == ACCENT
+
+
+def test_collapse_ticks_carry_the_series_count_and_the_axis_is_0_to_100_percent():
+    layout = collapse_figure(_points([0.0, 0.25], [12, 10]), "Collapse").layout
+    assert list(layout.xaxis.ticktext) == ["Game 1<br>n = 12 series", "Game 2<br>n = 10 series"]
+    assert layout.yaxis.ticksuffix == "%" and 100 in layout.yaxis.tickvals and layout.yaxis.range[0] == 0
+
+
+def test_collapse_title_has_unit_and_n():
+    points = _points([0.0, 0.25, None], [12, 10, 3])
+    assert collapse_title("Collapse", points) == (
+        "Collapse (average share of usual picks locked, n = 12 series)")
+    assert collapse_figure(points, "Collapse").layout.title.text == collapse_title("Collapse", points)
+    assert "n = 0 series" in collapse_title("Collapse", [])
 
 
 def test_an_empty_table_gives_an_empty_chart_with_axis_labels():

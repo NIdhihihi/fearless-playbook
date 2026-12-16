@@ -145,6 +145,53 @@ def draft_table(rows: list[dict], title: str, help_text: str | None = None) -> N
         _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
 
 
+def collapse_chart(points: list[dict]) -> None:
+    """The locked-share line over game numbers, with a note for each game number that is hidden."""
+    st.subheader("Usual picks locked, by game")
+    st.caption("Average share of the team's usual picks that are locked at each game of a series. "
+               "The count under each game is series (not games). Association, not cause.")
+    st.plotly_chart(charts.collapse_figure(points, "Locked share of usual picks"),
+                    use_container_width=True, config={"displayModeBar": False})
+    hidden = [point["label"] for point in points if point["hidden"]]
+    if hidden:
+        _html(f'<div class="fp-note">{_e(", ".join(hidden))}: {_e(d.hidden_note())}</div>')
+
+
+def usual_picks_table(rows: list[dict]) -> None:
+    """The usual picks the locked share is measured against. Thin rows are grey."""
+    st.subheader("Usual picks")
+    st.caption("The 10 champions the team picked most in this window. The locked share above is "
+               "measured against this list, so a shorter window gives a smaller, noisier list.")
+    body = [(row["thin"], [row["champion"], row["count_text"], row["rate_text"], row["n_text"]]) for row in rows]
+    _html(_table(["Champion", "Count", "Share of games", "Sample"], body))
+    if any(row["thin"] for row in rows):
+        _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
+
+
+def fallback_table(sections: list[dict]) -> None:
+    """What the team picks most once 2 or more usual picks are locked, for Game 3 onwards.
+
+    `sections` come from display.fallback_sections. The numbers are games (not series); rows with fewer
+    than MIN_N games behind them are grey. A hidden game number or an empty list is explained, not drawn.
+    """
+    st.subheader("Fallbacks from Game 3")
+    st.caption("What the team picks most often in games where 2 or more of its usual picks were already "
+               "locked. Only those games count, so the games behind each row (not series) can be few.")
+    body = [(row["thin"], [f"Game {section['game_number']}", row["champion"], str(row["count"]),
+                           row["n_text"], row["rate_text"]])
+            for section in sections for row in section["rows"]]
+    if body:
+        _html(_table(["Game", "Champion", "Count", "Games behind it", "Share"], body))
+        if any(thin for thin, _ in body):
+            _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
+    for section in sections:
+        if section["hidden"]:
+            _html(f'<div class="fp-note">Game {section["game_number"]}: {_e(d.hidden_note())}</div>')
+        elif not section["rows"]:
+            _html(f'<div class="fp-note">Game {section["game_number"]}: no game had 2 or more '
+                  'usual picks locked.</div>')
+
+
 def player_pool_table(players: list[dict] | None) -> None:
     """One row per player: name, role, games and the top champions with counts. Thin players are grey.
 

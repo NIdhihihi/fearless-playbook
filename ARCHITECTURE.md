@@ -13,7 +13,7 @@ GRID feeds (.jsonl.zst, local)
    -> checks.py             [built]   week-1 data checks
    -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label) built
    -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
-   -> Streamlit app         [partly built] skeleton, sidebar, shared components, the Opponent overview and Draft tendencies pages built; the other four screens are planned; reads the snapshot
+   -> Streamlit app         [partly built] skeleton, sidebar, shared components, the Opponent overview and Draft tendencies and Fearless pool collapse pages built; the other three screens are planned; reads the snapshot
 ```
 
 ## Stack

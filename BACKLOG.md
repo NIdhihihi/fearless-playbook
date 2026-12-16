@@ -116,7 +116,7 @@ Reads only `snapshot/`. No access to the cache.
 - Every number shows `n`; rows under `MIN_N` are grey.
 - Done when: page renders for Cloud9 Kia, a small team and a team with no data.
 
-### C4. Fearless pool collapse page
+### C4. Fearless pool collapse page (done)
 - Chart of locked share by game number with `series_n` labels, and a table of top fallbacks for game 3 and later.
 - Done when: values with `series_n < 5` are hidden or greyed with an explanation.
 

@@ -1,4 +1,4 @@
-﻿# Build Log: Fearless Playbook
+# Build Log: Fearless Playbook
 
 ## Dec 9, 2026
 - Finalized PRD, Technical Design, Task Plan, and Submission Checklist.
@@ -44,3 +44,7 @@
 - Snapshot teams/<team_id>.json now carries counts (n_games, n_series) per window, so the page shows the window's numbers; an old snapshot shows 'series: rebuild the snapshot'. League and patch filters are still not built and the note says so; 344 tests pass. Next task: C3 (Draft tendencies page).
 - C3 done: Draft tendencies page with ban rounds 1 and 2, picks by side, first picks and player pools, each with a chart and a table with n; rows under 8 games are grey.
 - Player names (player_name from rosters.csv) are now in the snapshot draft players table, never player_id; RULES.md and ARCHITECTURE.md updated; 367 tests pass. Next task: C4 (Fearless pool collapse page).
+
+## Dec 16, 2026
+- C4 done: Fearless pool collapse page with a locked-share line per game number (n = series under each game), a usual picks table and Games 3 to 5 fallbacks.
+- C4 decisions: hidden under 5 series, fallback rows grey under 8 games; locked-share points with 5 to 7 series are shown with n, not grey; 384 tests pass, data check OK. Next task: C5 (Macro fingerprint page).

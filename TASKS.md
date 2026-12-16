@@ -25,7 +25,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 - [x] Aggregate snapshot builder
 - [x] Opponent setup screen (the Opponent overview page, C2)
 - [x] Draft tendencies screen (C3)
-- [ ] Fearless pool collapse screen and tests on Bo3 and Bo5
+- [x] Fearless pool collapse screen and tests on Bo3 and Bo5 (C4)
 
 ## Week 3 (Dec 22 to 28): macro layer and the bridge. Gate: two defensible bridge insights
 

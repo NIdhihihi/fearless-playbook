@@ -36,6 +36,26 @@ def _draft(n_games: int) -> dict:
             "players": players if n_games else []}
 
 
+def _fearless(n_games: int) -> dict:
+    """An invented fearless block: Game 3 shown with a thin fallback row, Games 4 and 5 hidden."""
+    empty = [{"game_number": n, "series_n": 0, "locked_share_of_usual": None, "top_fallbacks": None}
+             for n in range(1, 6)]
+    if not n_games:
+        return {"n_games": 0, "usual_picks": [], "usual_picks_n": 0, "excluded_games": 0,
+                "excluded_series": 0, "by_game": empty}
+    usual = [{"champion": f"Usual{i:02d}", "count": max(n_games - i, 1), "n_games": n_games,
+              "rate": max(n_games - i, 1) / n_games} for i in range(10)]
+    fallbacks = [{"champion": "FallbackA", "count": 5, "n_games": 7, "rate": 5 / 7},
+                 {"champion": "FallbackB", "count": 4, "n_games": 9, "rate": 4 / 9}]
+    by_game = [{"game_number": 1, "series_n": 12, "locked_share_of_usual": 0.0, "top_fallbacks": []},
+               {"game_number": 2, "series_n": 10, "locked_share_of_usual": 0.25, "top_fallbacks": []},
+               {"game_number": 3, "series_n": 6, "locked_share_of_usual": 0.4, "top_fallbacks": fallbacks},
+               {"game_number": 4, "series_n": 4, "locked_share_of_usual": None, "top_fallbacks": None},
+               empty[4]]
+    return {"n_games": n_games, "usual_picks": usual, "usual_picks_n": 10, "excluded_games": 2,
+            "excluded_series": 1, "by_game": by_game}
+
+
 @pytest.fixture
 def snapshot(tmp_path, monkeypatch):
     (tmp_path / "teams").mkdir()
@@ -44,7 +64,8 @@ def snapshot(tmp_path, monkeypatch):
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     (tmp_path / "league.json").write_text(json.dumps({"macro": {}, "bridge": {}}), encoding="utf-8")
     for team in TEAMS:
-        windows = {window: {"counts": {"n_games": games, "n_series": series}, "draft": _draft(games)}
+        windows = {window: {"counts": {"n_games": games, "n_series": series}, "draft": _draft(games),
+                            "fearless": _fearless(games)}
                    for window, (games, series) in COUNTS[team["team_id"]].items()}
         content = {"team_id": team["team_id"], "team_name": team["team_name"], "windows": windows}
         (tmp_path / "teams" / f"{team['team_id']}.json").write_text(json.dumps(content), encoding="utf-8")
@@ -74,6 +95,7 @@ def test_missing_snapshot_shows_the_empty_state(tmp_path, monkeypatch):
 
 
 DRAFT = "2_Draft_tendencies.py"
+FEARLESS = "3_Fearless_pool_collapse.py"
 
 
 def page_text(at: AppTest) -> str:
@@ -81,7 +103,7 @@ def page_text(at: AppTest) -> str:
     return " ".join(blocks + [block.value for block in at.caption] + [block.value for block in at.subheader])
 
 
-@pytest.mark.parametrize("page", [page for page in PAGES if page not in (OVERVIEW, DRAFT)])
+@pytest.mark.parametrize("page", [page for page in PAGES if page not in (OVERVIEW, DRAFT, FEARLESS)])
 def test_every_placeholder_page_runs_with_the_sidebar(snapshot, page):
     at = run(f"pages/{page}")
     assert not at.exception
@@ -197,6 +219,104 @@ def test_a_snapshot_without_player_pools_still_shows_the_champion_tables(snapsho
     at = _draft_page()
     text = page_text(at)
     assert not at.exception and "Ban1a" in text and "no player pools" in text and "Handle-One" not in text
+
+
+def _fearless_page(selection: dict | None = None) -> AppTest:
+    at = run(f"pages/{FEARLESS}")
+    if selection:
+        if "team" in selection:
+            at.sidebar.selectbox[0].select(selection["team"])
+        if "window" in selection:
+            at.sidebar.radio[0].set_value(selection["window"])
+        at.run()
+    return at
+
+
+def _rewrite_fearless(snapshot: Path, change) -> None:
+    team = json.loads((snapshot / "teams" / "t2.json").read_text(encoding="utf-8"))
+    for block in team["windows"].values():
+        change(block)
+    (snapshot / "teams" / "t2.json").write_text(json.dumps(team), encoding="utf-8")
+
+
+def test_fearless_page_shows_chart_usual_picks_fallbacks_and_hidden_games(snapshot):
+    at = _fearless_page()
+    assert not at.exception
+    assert [title.value for title in at.title] == ["What happens by Game 3?"]
+    assert [sub.value for sub in at.subheader] == ["Usual picks locked, by game", "Usual picks",
+                                                   "Fallbacks from Game 3"]
+    text = page_text(at)
+    assert "Bravo" in text and "30 games" in text and "10 usual picks" in text
+    assert "2 games in 1 series left out" in text and "no league or patch filter yet" in text
+    assert "Usual00" in text and "FallbackA" in text and "FallbackB" in text
+    assert "Game 4, Game 5: Fewer than 5 series reached this game" in text
+    assert "Game 4: Fewer than 5 series" in text and "Game 5: Fewer than 5 series" in text
+    assert "fp-row-thin" in text and "Under 8 games" in text  # FallbackA rests on 7 games
+    assert "Association, not cause" in text
+    assert len(at.get("plotly_chart")) == 1
+
+
+def test_fearless_page_marks_only_the_thin_fallback_row_grey(snapshot):
+    text = page_text(_fearless_page())
+    rows = [row for row in text.split("<tr") if "Fallback" in row]
+    assert len(rows) == 2
+    assert "fp-row-thin" in rows[0].split(">")[0] and "FallbackA" in rows[0]
+    assert "fp-row-thin" not in rows[1].split(">")[0] and "FallbackB" in rows[1]
+
+
+def test_fearless_page_explains_a_shown_game_with_no_fallbacks(snapshot):
+    def no_fallbacks(block):
+        block["fearless"]["by_game"][2]["top_fallbacks"] = []
+    _rewrite_fearless(snapshot, no_fallbacks)
+    text = page_text(_fearless_page())
+    assert "Game 3: no game had 2 or more usual picks locked" in text and "FallbackA" not in text
+
+
+def test_a_thin_team_is_grey_with_the_standard_note_on_the_fearless_page(snapshot):
+    at = _fearless_page({"team": "t1"})
+    text = page_text(at)
+    assert not at.exception and "Alpha" in text and "7 games" in text
+    assert "fp-row-thin" in text and "Under 8 games" in text
+
+
+def test_fearless_page_window_with_no_games_shows_the_empty_state_naming_the_filter(snapshot):
+    at = _fearless_page({"team": "t3", "window": "last_10"})
+    text = page_text(at)
+    assert not at.exception and "Nothing to show" in text and "Last 10 games" in text
+    assert not list(at.subheader) and not at.get("plotly_chart")
+
+
+def test_an_old_snapshot_without_fearless_asks_for_a_rebuild(snapshot):
+    _rewrite_fearless(snapshot, lambda block: block.pop("fearless"))
+    at = _fearless_page()
+    assert not at.exception and "no Fearless data" in page_text(at) and not list(at.subheader)
+
+
+def test_a_team_with_no_usual_picks_says_so(snapshot):
+    def no_usual(block):
+        block["fearless"]["usual_picks"], block["fearless"]["usual_picks_n"] = [], 0
+    _rewrite_fearless(snapshot, no_usual)
+    at = _fearless_page()
+    assert not at.exception and "too few games" in page_text(at) and not list(at.subheader)
+
+
+def test_a_team_with_every_game_number_hidden_gets_the_empty_state(snapshot):
+    def all_hidden(block):
+        for row in block["fearless"]["by_game"]:
+            row["locked_share_of_usual"], row["top_fallbacks"], row["series_n"] = None, None, 2
+    _rewrite_fearless(snapshot, all_hidden)
+    at = _fearless_page()
+    text = page_text(at)
+    assert not at.exception and "Nothing to show" in text and "Fewer than 5 series" in text
+    assert not at.get("plotly_chart")
+
+
+def test_switching_team_and_window_updates_the_fearless_page(snapshot):
+    at = _fearless_page()
+    at.sidebar.radio[0].set_value("last_20").run()
+    assert not at.exception and "20 games in this window" in page_text(at)
+    at.sidebar.selectbox[0].select("t1").run()
+    assert "7 games in this window" in page_text(at) and "Alpha" in page_text(at)
 
 
 def test_selection_follows_the_user_across_pages(snapshot):

@@ -2,10 +2,11 @@
 import pytest
 
 from display import (DRAFT_KEYS, MINUS, NO_DATA, NO_NAME, NO_ROLE, OUTCOME_KIND, badge_key, badge_tooltip,
-                     bridge_sentence, bridge_view, condition_text, draft_rows, filter_note, format_change,
-                     format_interval, format_value, games_text, has_draft_tables, is_thin, n_text,
-                     outcome_text, overview_header, phase_help, player_rows, role_text, series_text,
-                     side_games, side_rows)
+                     bridge_sentence, bridge_view, collapse_points, condition_text, draft_rows, excluded_text,
+                     fallback_sections, filter_note, format_change, format_interval, format_value, games_text,
+                     has_draft_tables, has_fearless, hidden_note, is_thin, n_text, outcome_text,
+                     overview_header, phase_help, player_rows, role_text, series_text, side_games, side_rows,
+                     usual_pick_rows)
 from fearless_playbook.constants import OUTCOMES
 
 
@@ -196,6 +197,62 @@ def test_player_rows_show_name_role_games_and_top_champions():
     assert (second["name"], second["role"], second["thin"]) == (NO_NAME, NO_ROLE, True)
     assert second["champions"] == "no champion data"
     assert player_rows(None) == []
+
+
+def _by_game() -> list[dict]:
+    """Invented by_game rows: Game 4 has 4 series (hidden), Game 5 has none."""
+    fallbacks = [_row("Ahri", 5, 7), _row("Vi", 4, 9)]
+    return [{"game_number": 1, "series_n": 12, "locked_share_of_usual": 0.0, "top_fallbacks": []},
+            {"game_number": 2, "series_n": 10, "locked_share_of_usual": 0.25, "top_fallbacks": []},
+            {"game_number": 3, "series_n": 5, "locked_share_of_usual": 0.4, "top_fallbacks": fallbacks},
+            {"game_number": 4, "series_n": 4, "locked_share_of_usual": None, "top_fallbacks": None},
+            {"game_number": 5, "series_n": 0, "locked_share_of_usual": None, "top_fallbacks": None}]
+
+
+def test_collapse_points_hide_a_game_number_with_no_stored_share():
+    points = collapse_points(_by_game())
+    assert [p["hidden"] for p in points] == [False, False, False, True, True]
+    assert points[0]["share"] == 0.0 and points[0]["share_text"] == "0%"  # Game 1 is 0%
+    assert points[2]["share_text"] == "40%" and points[2]["series_n"] == 5  # 5 series is shown
+    assert points[3]["share"] is None and points[3]["share_text"] == "" and points[3]["series_n"] == 4
+    assert points[3]["note"] == hidden_note() and points[0]["note"] == ""
+    assert (points[1]["label"], points[1]["n_label"]) == ("Game 2", "n = 10 series")
+    assert collapse_points(None) == []
+
+
+def test_hidden_note_names_the_5_series_minimum():
+    assert hidden_note() == "Fewer than 5 series reached this game, so no value is shown."
+
+
+def test_fallback_sections_cover_games_3_to_5_with_thin_rows_and_hidden_games():
+    sections = fallback_sections(_by_game())
+    assert [s["game_number"] for s in sections] == [3, 4, 5]
+    assert [s["hidden"] for s in sections] == [False, True, True]
+    assert sections[1]["rows"] == [] and sections[1]["series_n"] == 4
+    assert [(r["champion"], r["thin"]) for r in sections[0]["rows"]] == [("Ahri", True), ("Vi", False)]
+    assert [s["game_number"] for s in fallback_sections(_by_game(), first_game=2)] == [2, 3, 4, 5]
+
+
+def test_an_empty_fallback_list_on_a_shown_game_is_kept():
+    shown = [s for s in fallback_sections(_by_game(), first_game=1) if s["game_number"] == 2][0]
+    assert shown["hidden"] is False and shown["rows"] == []
+    assert fallback_sections(None) == []
+
+
+def test_has_fearless_is_false_for_an_old_or_missing_block():
+    block = {"usual_picks": [], "by_game": _by_game()}
+    assert has_fearless(block) is True
+    assert has_fearless({}) is False and has_fearless(None) is False
+    assert has_fearless({"usual_picks": []}) is False
+
+
+def test_usual_pick_rows_and_excluded_text():
+    block = {"usual_picks": [_row("Ahri", 6, 12)], "excluded_games": 0, "excluded_series": 0}
+    assert usual_pick_rows(block)[0]["count_text"] == "6 of 12"
+    assert usual_pick_rows({}) == [] and excluded_text(block) == ""
+    text = excluded_text({"excluded_games": 3, "excluded_series": 2})
+    assert text == "3 games in 2 series left out: games after a missing game number are excluded."
+    assert excluded_text({"excluded_games": 1, "excluded_series": 1}).startswith("1 game in 1 series")
 
 
 def test_not_enough_data_gives_counts_and_no_claim():
