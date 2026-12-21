@@ -32,6 +32,24 @@ BADGES = {"strong": "Strong", "suggestive": "Suggestive", "no_clear_difference":
 
 assert set(OUTCOME_KIND) == set(OUTCOMES) == set(OUTCOME_TEXT), "outcome maps must cover OUTCOMES"
 
+BRIDGE_KEYS = ("denial", "game_number", "side")
+# One section per condition: key, title, intro (what the condition is, which group is the reference),
+# the two group-size fields of the snapshot and the two group names (reference group first).
+BRIDGE_SECTIONS = (
+    ("denial", "Denial: usual picks already locked",
+     "A usual pick is one of the team's 10 most-picked champions in this window. In a Fearless series a "
+     "champion played in an earlier game is locked for both teams. Low denial means 0 or 1 usual picks are "
+     f"locked; high denial means {LOW_DENIAL_MAX + 1} or more. Game 1 is left out (nothing is locked yet). "
+     "Low denial is the reference group.",
+     ("low_n", "high_n"), ("Low denial", "High denial")),
+    ("game_number", "Game 1 vs later games",
+     "Compares the first game of a series with Game 2 and later, when the Fearless locks start to bite. "
+     "Game 1 is the reference group.",
+     ("game1_n", "later_n"), ("Game 1", "Game 2 or later")),
+    ("side", "Blue side vs red side",
+     "Blue side picks first in the draft; red side picks last. Blue side is the reference group.",
+     ("blue_n", "red_n"), ("Blue side", "Red side")))
+DENIAL_COUNT_KEYS = ("0", "1", "2", "3", "4+")
 DRAFT_KEYS = ("bans_phase1", "bans_phase2", "picks_all", "picks_blue", "picks_red", "first_picks")
 SIDES = ("All", "Blue", "Red")  # the pick table toggle
 SIDE_KEYS = {"All": ("picks_all", "n_games"), "Blue": ("picks_blue", "n_games_blue"),
@@ -194,6 +212,67 @@ def macro_cards(team: dict, league: dict | None) -> list[list[dict]]:
     return [[{"title": title, "help": help_text,
               "lines": [_macro_line(*line, team[key], league.get(key) or {}) for line in lines]}
              for key, title, help_text, lines in row] for row in MACRO_ROWS]
+
+
+def has_bridge(block: dict | None) -> bool:
+    """False for a snapshot built before the bridge block existed (the page then asks for a rebuild)."""
+    return bool(block) and all(isinstance(block.get(key), dict) and "results" in block[key]
+                               for key in BRIDGE_KEYS)
+
+
+def bridge_sections(bridge: dict) -> list[dict]:
+    """The three condition sections in page order (denial first). `all_thin` is true when every result
+    is `not_enough_data`; `group_text` states both group sizes either way."""
+    sections = []
+    for key, title, intro, (size_a, size_b), (name_a, name_b) in BRIDGE_SECTIONS:
+        block = bridge[key]
+        results = block["results"]
+        sections.append({
+            "key": key, "title": title, "intro": intro, "results": results,
+            "group_text": f"{name_a}: {games_text(block.get(size_a) or 0)}; "
+                          f"{name_b}: {games_text(block.get(size_b) or 0)}.",
+            "all_thin": all(r["label"] == "not_enough_data" for r in results)})
+    return sections
+
+
+def all_thin_note(section: dict) -> str:
+    """The one notice that replaces nine identical cards when no result in a section can be read."""
+    return f"{NO_DATA} to compare: each group needs at least {MIN_N} games. {section['group_text']}"
+
+
+def denial_count_rows(counts: dict | None) -> list[dict]:
+    """Games per denial count (0, 1, 2, 3, 4+). A count under MIN_N games is thin (greyed); a missing key
+    counts as 0 games. The table shows how large the low and high groups are."""
+    counts = counts or {}
+    return [{"count": key, "n_games": int(counts.get(key) or 0), "n_text": games_text(int(counts.get(key) or 0)),
+             "thin": is_thin(int(counts.get(key) or 0))} for key in DENIAL_COUNT_KEYS]
+
+
+def exploratory_cards(champions: list[dict] | None) -> dict:
+    """Champion cards that can be read (label is not `not_enough_data`), sorted by champion then OUTCOMES
+    order, and how many were hidden for thin data."""
+    cards = champions or []
+    shown = [card for card in cards if card["label"] != "not_enough_data"]
+    shown.sort(key=lambda card: (card["champion"], OUTCOMES.index(card["outcome"])))
+    return {"shown": shown, "hidden_count": len(cards) - len(shown)}
+
+
+def comparisons_note(n_comparisons: int | None) -> str:
+    """Plain-language chance warning: with many comparisons some differences appear by chance."""
+    count = f"{n_comparisons} comparisons" if n_comparisons else "many comparisons"
+    return (f"This page makes {count} for this team and window. With that many, some differences will "
+            "appear by chance alone, so treat single results with care.")
+
+
+def direction_note() -> str:
+    return ("Each card reads from the reference group to the other group (low to high denial, Game 1 to "
+            "Game 2 or later, blue to red). The league change is the same split over all teams.")
+
+
+def exploratory_note(hidden_count: int) -> str:
+    hidden = f" Hidden for thin data (a side has under {MIN_N} games): {hidden_count}." if hidden_count else ""
+    return (f"Exploratory: single-champion splits are many small comparisons, so some will be chance.{hidden} "
+            "There is no league comparison for single-champion splits.")
 
 
 def usual_pick_rows(block: dict) -> list[dict]:

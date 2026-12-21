@@ -284,6 +284,59 @@ def bridge_card(result: dict) -> None:
     _html("".join(parts) + "</div>")
 
 
+BRIDGE_CARDS_PER_ROW = 3  # DESIGN.md allows at most four cards per row
+
+
+def _card_grid(results: list[dict]) -> None:
+    """Bridge cards in rows of up to BRIDGE_CARDS_PER_ROW; a short last row keeps the same column width."""
+    for start in range(0, len(results), BRIDGE_CARDS_PER_ROW):
+        row = results[start:start + BRIDGE_CARDS_PER_ROW]
+        for column, result in zip(st.columns(BRIDGE_CARDS_PER_ROW), row):
+            with column:
+                bridge_card(result)
+
+
+def bridge_section(section: dict) -> None:
+    """One condition (from display.bridge_sections): title, intro, both group sizes, then the cards.
+
+    When every result is not_enough_data, one notice with both group counts replaces the identical cards.
+    """
+    st.subheader(section["title"])
+    st.caption(section["intro"])
+    if section["all_thin"]:
+        _html(f'<div class="fp-card fp-thin"><div class="fp-sentence">{_e(d.all_thin_note(section))}</div></div>')
+        return
+    st.caption(section["group_text"])
+    _card_grid(section["results"])
+
+
+def denial_count_table(rows: list[dict]) -> None:
+    """Games at each denial count (0, 1, 2, 3, 4+), so the low and high groups can be checked. Thin rows are grey."""
+    st.markdown("**Games per denial count**")
+    st.caption("How many usual picks were already locked at the start of each game (Game 1 is left out). "
+               "Low denial is the 0 and 1 rows; high denial is the 2, 3 and 4+ rows.")
+    body = [(row["thin"], [row["count"], row["n_text"]]) for row in rows]
+    _html(_table(["Usual picks locked", "Sample"], body))
+    if any(row["thin"] for row in rows):
+        _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
+
+
+def exploratory_section(champions: list[dict] | None) -> None:
+    """Collapsed single-champion splits (from the snapshot `champions` list).
+
+    Only cards with enough games on each side are drawn; the note says how many were hidden, that there is
+    no league comparison, and that some differences are chance.
+    """
+    cards = d.exploratory_cards(champions)
+    with st.expander("Exploratory champion splits", expanded=False):
+        st.caption(d.exploratory_note(cards["hidden_count"]))
+        if cards["shown"]:
+            _card_grid(cards["shown"])
+        else:
+            empty_state("No champion split has enough games on both sides in this window. "
+                        "Pick a longer window in the sidebar.")
+
+
 def render_sidebar() -> Selection | None:
     """Team and window selectors with fixed keys, so the choice follows the user across pages.
 

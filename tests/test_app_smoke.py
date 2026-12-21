@@ -7,6 +7,8 @@ import pytest
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
+from fearless_playbook.constants import OUTCOMES  # noqa: E402
+
 APP = Path(__file__).resolve().parents[1] / "app"
 PAGES = sorted(path.name for path in (APP / "pages").glob("*.py"))
 OVERVIEW = "1_Opponent_overview.py"
@@ -72,6 +74,38 @@ def _macro(n: int, rate: float = 0.6, time_s: float = 450) -> dict:
             "kills_lead_15": {"mean": -0.5, "median": median(-1.0), "n": n}}
 
 
+def _bridge_result(condition: str, outcome: str, n_a: int, n_b: int, **extra) -> dict:
+    """An invented bridge result; under 8 games on a side it is not_enough_data with no values."""
+    thin = min(n_a, n_b) < 8
+    base = {"condition": condition, "outcome": outcome, "n_a": n_a, "n_b": n_b, "label": "not_enough_data",
+            "value_a": None, "value_b": None, "diff": None, "ci_low": None, "ci_high": None,
+            "league_diff": None}
+    if not thin:
+        base.update(label="strong", value_a=0.6, value_b=0.4, diff=0.2, ci_low=0.05, ci_high=0.35,
+                    league_diff=0.1)
+    return {**base, **extra}
+
+
+def _bridge(n: int) -> dict:
+    """An invented bridge block: denial is thin under 30 games; the other splits are thin under 16 games."""
+    low, high = (n // 2, n - n // 2) if n >= 30 else (n // 2, 3)
+    sizes = {"denial": (low, high), "game_number": (n // 2, n - n // 2), "side": (n // 2, n - n // 2)}
+    block = {"n_games": n, "usual_picks_n": 10, "n_comparisons": 57}
+    for condition, (a, b) in sizes.items():
+        names = {"denial": ("low_n", "high_n"), "game_number": ("game1_n", "later_n"),
+                 "side": ("blue_n", "red_n")}[condition]
+        block[condition] = {names[0]: a, names[1]: b,
+                            "results": [_bridge_result(condition, o, a, b) for o in OUTCOMES]}
+    block["denial"]["denial_counts"] = {"0": n // 3, "1": n // 3, "2": n // 6, "3": 1, "4+": 0}
+    enough = n >= 8
+    block["champions"] = [
+        _bridge_result("champion", "win_rate", 12 if enough else 2, 18 if enough else 5,
+                       champion="ChampOne", exploratory=True, n_comparisons=57, league_diff=None),
+        _bridge_result("champion", "win_rate", 3, 20, champion="ChampThin", exploratory=True,
+                       n_comparisons=57, league_diff=None)]
+    return block
+
+
 @pytest.fixture
 def snapshot(tmp_path, monkeypatch):
     (tmp_path / "teams").mkdir()
@@ -82,7 +116,7 @@ def snapshot(tmp_path, monkeypatch):
     (tmp_path / "league.json").write_text(json.dumps(league), encoding="utf-8")
     for team in TEAMS:
         windows = {window: {"counts": {"n_games": games, "n_series": series}, "draft": _draft(games),
-                            "fearless": _fearless(games), "macro": _macro(games)}
+                            "fearless": _fearless(games), "macro": _macro(games), "bridge": _bridge(games)}
                    for window, (games, series) in COUNTS[team["team_id"]].items()}
         content = {"team_id": team["team_id"], "team_name": team["team_name"], "windows": windows}
         (tmp_path / "teams" / f"{team['team_id']}.json").write_text(json.dumps(content), encoding="utf-8")
@@ -114,6 +148,7 @@ def test_missing_snapshot_shows_the_empty_state(tmp_path, monkeypatch):
 DRAFT = "2_Draft_tendencies.py"
 FEARLESS = "3_Fearless_pool_collapse.py"
 MACRO = "4_Macro_fingerprint.py"
+BRIDGE = "5_The_bridge.py"
 
 
 def page_text(at: AppTest) -> str:
@@ -121,7 +156,8 @@ def page_text(at: AppTest) -> str:
     return " ".join(blocks + [block.value for block in at.caption] + [block.value for block in at.subheader])
 
 
-@pytest.mark.parametrize("page", [page for page in PAGES if page not in (OVERVIEW, DRAFT, FEARLESS, MACRO)])
+@pytest.mark.parametrize("page", [page for page in PAGES
+                                  if page not in (OVERVIEW, DRAFT, FEARLESS, MACRO, BRIDGE)])
 def test_every_placeholder_page_runs_with_the_sidebar(snapshot, page):
     at = run(f"pages/{page}")
     assert not at.exception
@@ -409,6 +445,89 @@ def test_a_missing_league_baseline_still_shows_the_team_numbers_with_a_note(snap
     text = page_text(at)
     assert not at.exception and "60%" in text and "no league baseline" in text
     assert 'class="fp-baseline"' not in text and "all teams and all games" not in text
+
+
+def _bridge_page(selection: dict | None = None) -> AppTest:
+    at = run(f"pages/{BRIDGE}")
+    if selection:
+        if "team" in selection:
+            at.sidebar.selectbox[0].select(selection["team"])
+        if "window" in selection:
+            at.sidebar.radio[0].set_value(selection["window"])
+        at.run()
+    return at
+
+
+SECTIONS = ["Denial: usual picks already locked", "Game 1 vs later games", "Blue side vs red side"]
+
+
+def test_bridge_page_shows_three_sections_with_nine_cards_each_and_the_notes(snapshot):
+    at = _bridge_page()
+    assert not at.exception
+    assert [title.value for title in at.title] == ["What changes when we deny X?"]
+    assert [sub.value for sub in at.subheader] == SECTIONS
+    text = page_text(at)
+    assert text.count('<div class="fp-card"') == 27 + 1  # nine cards per section, one readable champion card
+    assert "Bravo" in text and "30 games in this window" in text and "no league or patch filter yet" in text
+    assert "57 comparisons" in text and "by chance" in text
+    assert "When 2 or more of their usual picks are locked" in text and "from 60% to 40%" in text
+    assert "Low denial: 15 games; High denial: 15 games" in text
+    assert "League change for the same split: " in text and "Association, not cause. Compared in 15 and 15 games" in text
+
+
+def test_bridge_page_shows_the_denial_count_table_with_grey_thin_rows(snapshot):
+    text = page_text(_bridge_page())
+    assert "Games per denial count" in text and "Usual picks locked" in text
+    assert "fp-row-thin" in text and "Grey rows have fewer than 8 games" in text  # 3 and 0 games
+    assert text.index("Games per denial count") < text.index(SECTIONS[1])  # the table closes the denial section
+
+
+def test_bridge_page_exploratory_section_is_collapsed_and_keeps_only_readable_cards(snapshot):
+    at = _bridge_page()
+    assert [(e.label, e.proto.expanded) for e in at.expander] == [("Exploratory champion splits", False)]
+    text = page_text(at)
+    assert "When they pick ChampOne" in text and "Exploratory</span>" in text
+    assert "ChampThin" not in text and "Hidden for thin data" in text and ": 1." in text
+    assert "no league comparison for single-champion splits" in text.lower()
+
+
+def test_bridge_page_replaces_identical_thin_cards_with_one_notice(snapshot):
+    at = _bridge_page({"window": "last_20"})  # 20 games: denial has 3 high-denial games
+    text = page_text(at)
+    assert not at.exception and [sub.value for sub in at.subheader] == SECTIONS
+    assert text.count('<div class="fp-card"') == 18 + 1  # denial gives one notice, not nine cards
+    assert text.count("fp-card fp-thin") == 1 and "Not enough data to compare" in text
+    assert "Low denial: 10 games; High denial: 3 games" in text
+
+
+def test_a_thin_team_gets_notices_and_no_claims_on_the_bridge_page(snapshot):
+    at = _bridge_page({"team": "t1"})  # 7 games: every group is under 8 games
+    text = page_text(at)
+    assert not at.exception and text.count("fp-card fp-thin") == 3 and 'class="fp-card"' not in text
+    assert "Alpha" in text and "7 games in this window" in text
+    assert "moves from" not in text and "League change" not in text
+    assert "No champion split has enough games" in text and "fp-row-thin" in text
+
+
+def test_bridge_page_window_with_no_games_shows_the_empty_state_naming_the_filter(snapshot):
+    at = _bridge_page({"team": "t3", "window": "last_10"})
+    text = page_text(at)
+    assert not at.exception and "Nothing to show" in text and "Last 10 games" in text
+    assert not list(at.subheader) and not at.expander
+
+
+def test_an_old_snapshot_without_bridge_asks_for_a_rebuild(snapshot):
+    _rewrite_fearless(snapshot, lambda block: block.pop("bridge"))
+    at = _bridge_page()
+    text = page_text(at)
+    assert not at.exception and "no bridge data" in text and "python -m fearless_playbook.snapshot" in text
+    assert not list(at.subheader)
+
+
+def test_a_bridge_block_without_denial_counts_still_renders(snapshot):
+    _rewrite_fearless(snapshot, lambda block: block["bridge"]["denial"].pop("denial_counts"))
+    at = _bridge_page()
+    assert not at.exception and "Games per denial count" in page_text(at)
 
 
 def test_selection_follows_the_user_across_pages(snapshot):

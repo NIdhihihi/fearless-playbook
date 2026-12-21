@@ -31,7 +31,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 
 - [ ] Objective timings, priority and game length
 - [x] Macro fingerprint screen with league baselines (C5)
-- [ ] Bridge: conditions, outcomes, intervals, labels
+- [x] Bridge: conditions, outcomes, intervals, labels (C6)
 - [ ] Decision on Dec 28: fall back to honest correlations if no insight is strong enough
 
 ## Week 4 (Dec 29 to Jan 4): product and deploy. Gate: deployed and usable by someone else

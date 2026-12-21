@@ -50,3 +50,7 @@
 - C4 decisions: hidden under 5 series, fallback rows grey under 8 games; locked-share points with 5 to 7 series are shown with n, not grey; 384 tests pass, data check OK. Next task: C5 (Macro fingerprint page).
 - C5 done: Macro fingerprint page with nine cards (first drake, herald, tower and kill each show a rate and a median time; grubs, Baron first, game length, gold and kills lead at 15:00), each with n and a league baseline.
 - C5 decisions: median times under 8 games show 'Not enough data'; league baseline is all teams and all games, not per window; added a grubs display kind; tower lead and objective priority left out; 403 tests pass, data check OK. Next task: C6 (Bridge page).
+
+## Dec 21, 2026
+- C6 done: Bridge page with denial, game number and side sections (nine cards each), a games-per-denial-count table and a collapsed exploratory champion expander with a chance-comparisons note.
+- C6 decisions: a section where every result is not_enough_data shows one notice with both group counts instead of nine identical cards; champion cards under 8 games on a side are hidden and counted, with no league baseline; 422 tests pass, data check OK. Next task: C7 (Game plan page).

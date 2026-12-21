@@ -124,7 +124,7 @@ Reads only `snapshot/`. No access to the cache.
 - Cards: first drake, herald, tower, kill, grubs, Baron, game length, lead at 15:00. Each shows the team value, the league baseline, `n`.
 - Done when: medians below `MIN_N` show "not enough data".
 
-### C6. Bridge page
+### C6. Bridge page (done)
 - Denial card first, then game number, then side, then a collapsed "exploratory champion splits" section.
 - Each card: plain-language sentence, both values with `n`, interval, league baseline, confidence badge, footer "association, not cause".
 - Done when: a card with `not_enough_data` shows the counts and no claim.

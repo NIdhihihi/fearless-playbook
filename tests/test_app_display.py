@@ -1,8 +1,9 @@
 """App display helpers: formatting, badge names and the plain-language bridge text (invented numbers)."""
 import pytest
 
-from display import (DRAFT_KEYS, MACRO_KEYS, MINUS, NO_DATA, NO_NAME, NO_ROLE, OUTCOME_KIND, badge_key,
-                     badge_tooltip, baseline_note,
+from display import (DRAFT_KEYS, MACRO_KEYS, MINUS, NO_DATA, NO_NAME, NO_ROLE, OUTCOME_KIND, all_thin_note,
+                     badge_key, badge_tooltip, baseline_note, bridge_sections, comparisons_note,
+                     denial_count_rows, exploratory_cards, exploratory_note, has_bridge,
                      bridge_sentence, bridge_view, collapse_points, condition_text, draft_rows, excluded_text,
                      fallback_sections, filter_note, format_change, format_interval, format_value, games_text,
                      has_draft_tables, has_fearless, has_macro, hidden_note, is_thin, macro_cards, n_text, outcome_text,
@@ -144,6 +145,108 @@ def test_champion_card_runs_without_to_with():
     assert condition_text("champion", "Ahri") == "they pick Ahri"
     assert bridge_sentence(card) == ("When they pick Ahri, how often they take the first drake moves "
                                      "from 50% to 70% (n = 12 vs 10).")
+
+
+def _results(condition: str, label: str = "suggestive") -> list[dict]:
+    return [result(condition=condition, outcome=outcome, label=label) for outcome in OUTCOMES]
+
+
+def _bridge(denial_label: str = "suggestive") -> dict:
+    return {"n_games": 20, "usual_picks_n": 10, "n_comparisons": 57,
+            "denial": {"low_n": 15, "high_n": 4, "results": _results("denial", denial_label),
+                       "denial_counts": {"0": 5, "1": 10, "2": 3, "3": 1, "4+": 0}},
+            "game_number": {"game1_n": 8, "later_n": 12, "results": _results("game_number")},
+            "side": {"blue_n": 10, "red_n": 10, "results": _results("side")},
+            "champions": []}
+
+
+def test_bridge_sections_come_in_order_with_nine_results_each():
+    sections = bridge_sections(_bridge())
+    assert [s["key"] for s in sections] == ["denial", "game_number", "side"]
+    assert all([r["outcome"] for r in s["results"]] == list(OUTCOMES) for s in sections)
+    assert all(s["title"] and s["intro"] for s in sections)
+    assert [s["group_text"] for s in sections] == [
+        "Low denial: 15 games; High denial: 4 games.", "Game 1: 8 games; Game 2 or later: 12 games.",
+        "Blue side: 10 games; Red side: 10 games."]
+    assert "reference group" in sections[0]["intro"] and "2 or more" in sections[0]["intro"]
+
+
+def test_all_thin_section_is_flagged_and_keeps_both_counts():
+    sections = bridge_sections(_bridge("not_enough_data"))
+    assert [s["all_thin"] for s in sections] == [True, False, False]
+    note = all_thin_note(sections[0])
+    assert "15 games" in note and "4 games" in note and "8 games" in note
+
+
+def test_a_mixed_section_is_not_all_thin():
+    bridge = _bridge()
+    bridge["denial"]["results"][0] = result(label="not_enough_data")
+    assert bridge_sections(bridge)[0]["all_thin"] is False
+
+
+def test_thin_bridge_card_text_has_counts_and_no_values():
+    text = bridge_sentence(result(label="not_enough_data", value_a=None, value_b=None, diff=None,
+                                  ci_low=None, ci_high=None, n_a=4, n_b=20, league_diff=None))
+    assert "n = 4 vs 20" in text and "Not enough data".lower() in text and "%" not in text
+
+
+def test_sections_read_reference_to_other_group():
+    sections = bridge_sections(_bridge())
+    texts = [bridge_sentence(s["results"][-1]) for s in sections]  # win rate, a=0.6 and b=0.4
+    assert "2 or more of their usual picks are locked" in texts[0] and "from 60% to 40%" in texts[0]
+    assert "Game 2 or later" in texts[1] and "from 60% to 40%" in texts[1]
+    assert "red side" in texts[2] and "from 60% to 40%" in texts[2]
+
+
+def test_denial_count_rows_grey_rows_under_eight_games():
+    rows = denial_count_rows({"0": 5, "1": 10, "2": 8, "3": 1, "4+": 0})
+    assert [r["count"] for r in rows] == ["0", "1", "2", "3", "4+"]
+    assert [r["thin"] for r in rows] == [True, False, False, True, True]
+    assert rows[1]["n_text"] == "10 games" and rows[3]["n_text"] == "1 game"
+
+
+def test_denial_count_rows_handle_missing_keys_and_none():
+    rows = denial_count_rows({"0": 9})
+    assert [r["n_games"] for r in rows] == [9, 0, 0, 0, 0] and rows[0]["thin"] is False
+    assert len(denial_count_rows(None)) == 5 and all(r["thin"] for r in denial_count_rows(None))
+
+
+def _champion(champion: str, outcome: str, label: str) -> dict:
+    return result(condition="champion", champion=champion, outcome=outcome, label=label, league_diff=None,
+                  exploratory=True, n_comparisons=57)
+
+
+def test_exploratory_cards_drop_thin_cards_count_them_and_sort():
+    cards = [_champion("Vi", "win_rate", "suggestive"), _champion("Ahri", "win_rate", "suggestive"),
+             _champion("Ahri", "first_drake", "no_clear_difference"),
+             _champion("Ahri", "game_length", "not_enough_data"), _champion("Vi", "first_drake", "not_enough_data")]
+    out = exploratory_cards(cards)
+    assert out["hidden_count"] == 2
+    assert [(c["champion"], c["outcome"]) for c in out["shown"]] == [
+        ("Ahri", "first_drake"), ("Ahri", "win_rate"), ("Vi", "win_rate")]
+
+
+def test_exploratory_cards_handle_an_empty_or_missing_list():
+    assert exploratory_cards([]) == {"shown": [], "hidden_count": 0}
+    assert exploratory_cards(None) == {"shown": [], "hidden_count": 0}
+
+
+def test_comparisons_note_gives_the_count_and_survives_a_missing_one():
+    assert "57 comparisons" in comparisons_note(57) and "by chance" in comparisons_note(57)
+    assert "many comparisons" in comparisons_note(None)
+
+
+def test_exploratory_note_reports_hidden_cards_and_the_missing_league_baseline():
+    assert "Hidden for thin data" in exploratory_note(12) and ": 12." in exploratory_note(12)
+    assert "Hidden" not in exploratory_note(0)
+    assert "no league comparison" in exploratory_note(0).lower()
+
+
+def test_has_bridge_is_false_for_old_or_missing_blocks():
+    assert has_bridge(_bridge()) is True
+    assert has_bridge(None) is False and has_bridge({}) is False
+    assert has_bridge({"n_games": 3}) is False
+    assert has_bridge({key: value for key, value in _bridge().items() if key != "side"}) is False
 
 
 def _row(champion: str, count: int, n_games: int) -> dict:
