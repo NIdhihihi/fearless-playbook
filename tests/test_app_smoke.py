@@ -149,6 +149,7 @@ DRAFT = "2_Draft_tendencies.py"
 FEARLESS = "3_Fearless_pool_collapse.py"
 MACRO = "4_Macro_fingerprint.py"
 BRIDGE = "5_The_bridge.py"
+GAME_PLAN = "6_Game_plan.py"
 
 
 def page_text(at: AppTest) -> str:
@@ -156,13 +157,6 @@ def page_text(at: AppTest) -> str:
     return " ".join(blocks + [block.value for block in at.caption] + [block.value for block in at.subheader])
 
 
-@pytest.mark.parametrize("page", [page for page in PAGES
-                                  if page not in (OVERVIEW, DRAFT, FEARLESS, MACRO, BRIDGE)])
-def test_every_placeholder_page_runs_with_the_sidebar(snapshot, page):
-    at = run(f"pages/{page}")
-    assert not at.exception
-    assert at.sidebar.selectbox and at.sidebar.radio
-    assert any("Coming in C" in block.value for block in at.markdown)
 
 
 def overview_text(at: AppTest) -> str:
@@ -528,6 +522,76 @@ def test_a_bridge_block_without_denial_counts_still_renders(snapshot):
     _rewrite_fearless(snapshot, lambda block: block["bridge"]["denial"].pop("denial_counts"))
     at = _bridge_page()
     assert not at.exception and "Games per denial count" in page_text(at)
+
+
+def _plan_page(selection: dict | None = None) -> AppTest:
+    at = run(f"pages/{GAME_PLAN}")
+    if selection:
+        if "team" in selection:
+            at.sidebar.selectbox[0].select(selection["team"])
+        if "window" in selection:
+            at.sidebar.radio[0].set_value(selection["window"])
+        at.run()
+    return at
+
+
+def test_game_plan_page_shows_bans_flow_two_insights_and_the_footer(snapshot):
+    at = _plan_page()
+    text = page_text(at)
+    assert not at.exception and [title.value for title in at.title] == ["What do I bring to the meeting?"]
+    assert at.sidebar.selectbox and at.sidebar.radio
+    assert "Game plan: Bravo" in text and "30 games \u00b7 12 series \u00b7 All games" in text
+    assert "no league or patch filter yet" in text
+    assert text.index("Ban1a") < text.index("Ban1b") and "15 of 30" in text and "50%" in text
+    assert ("Takes the first drake in 60% of games (league 50%, in 30 games); "
+            "median time 7:30 (league 8:00, in 15 games).") in text
+    assert text.count("fp-badge-strong") == 2 and "When 2 or more of their usual picks are locked" in text
+    assert "do not support" not in text and "fp-thin" not in text
+    assert "Snapshot built 2026-01-01. Association, not cause." in text
+
+
+def test_game_plan_page_says_when_denial_has_too_little_data(snapshot):
+    text = page_text(_plan_page({"window": "last_20"}))  # 3 high-denial games: denial cannot be compared
+    assert "Not enough data to compare" in text and text.count("fp-badge-strong") == 2
+    assert "When they play red side" in text or "When the series reaches Game 2 or later" in text
+
+
+def test_a_thin_team_gets_a_greyed_plan_with_no_claims(snapshot):
+    at = _plan_page({"team": "t1"})
+    text = page_text(at)
+    assert not at.exception and "Game plan: Alpha" in text and "Under 8 games" in text
+    assert "fp-row-thin" in text and "fp-badge-" not in text and "moves from" not in text
+    assert "The data do not support an insight for this window." in text
+
+
+def test_game_plan_window_with_no_games_shows_the_empty_state_naming_the_filter(snapshot):
+    at = _plan_page({"team": "t3", "window": "last_10"})
+    text = page_text(at)
+    assert not at.exception and "Nothing to show" in text and "Last 10 games" in text
+    assert "Top bans" not in text and "Expected game flow" not in text
+
+
+def test_an_old_snapshot_without_a_block_asks_for_a_rebuild_on_the_game_plan_page(snapshot):
+    _rewrite_fearless(snapshot, lambda block: block.pop("macro"))
+    at = _plan_page()
+    text = page_text(at)
+    assert not at.exception and "python -m fearless_playbook.snapshot" in text and "Top bans" not in text
+
+
+def test_game_plan_without_a_league_baseline_shows_team_numbers_and_a_note(snapshot):
+    (snapshot / "league.json").write_text(json.dumps({"macro": {}, "bridge": {}}), encoding="utf-8")
+    text = page_text(_plan_page())
+    assert "60% of games" in text and "no league baseline" in text and "(league " not in text
+
+
+def test_game_plan_follows_the_team_and_window_selection(snapshot):
+    at = _plan_page()
+    assert "30 games \u00b7 12 series" in page_text(at)
+    at.sidebar.radio[0].set_value("last_20").run()
+    text = page_text(at)
+    assert not at.exception and "20 games \u00b7 8 series \u00b7 Last 20 games" in text and "30 games \u00b7" not in text
+    at.sidebar.selectbox[0].select("t1").run()
+    assert "Game plan: Alpha" in page_text(at)
 
 
 def test_selection_follows_the_user_across_pages(snapshot):

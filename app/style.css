@@ -63,3 +63,38 @@ html, body, [class*="st-"], .stApp {
   color: #C5CEDC;
 }
 .fp-empty strong { color: #E6EDF7; }
+
+/* Game plan: one compact block that prints on one page (browser print dialog) */
+.fp-plan { background: #13213B; border: 1px solid #26324A; border-radius: 10px; padding: 1rem 1.25rem; }
+.fp-plan.fp-thin { border-style: dashed; }
+.fp-plan-section { margin-top: 1rem; break-inside: avoid; page-break-inside: avoid; }
+.fp-plan-h { font-size: 1.1rem; font-weight: 700; color: #E6EDF7; border-bottom: 1px solid #26324A; padding-bottom: 0.2rem; margin-bottom: 0.4rem; }
+.fp-plan-line { font-size: 0.95rem; color: #E6EDF7; margin: 0.3rem 0; }
+.fp-plan-line.fp-line-thin { color: #9AA6B8; }
+.fp-plan-item { margin: 0.5rem 0; break-inside: avoid; page-break-inside: avoid; }
+.fp-plan .fp-sentence { font-size: 1rem; margin: 0.3rem 0 0.2rem 0; }
+.fp-plan .fp-line { margin-top: 0.15rem; }
+.fp-plan .fp-table { margin: 0.2rem 0 0.2rem 0; }
+
+@media print {
+  @page { margin: 12mm; }
+  /* Hide the app chrome and the page hint; only the plan is printed */
+  [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], [data-testid="stHeader"],
+  [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stCaptionContainer"],
+  footer, .stApp h1 { display: none !important; }
+  /* Streamlit scrolls inside its own containers; unlock them so the whole page prints */
+  html, body, .stApp, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-testid="stMain"],
+  [data-testid="stMainBlockContainer"], .block-container, section.main {
+    height: auto !important; min-height: 0 !important; overflow: visible !important;
+    background: #fff !important; color: #000 !important;
+  }
+  .block-container, [data-testid="stMainBlockContainer"] { max-width: none !important; padding: 0 !important; }
+  .fp-plan { background: #fff !important; border: 1px solid #999 !important; border-radius: 0; padding: 0.4rem 0.6rem; font-size: 10.5pt; }
+  .fp-plan, .fp-plan * { color: #111 !important; background: transparent !important; }
+  .fp-plan .fp-title { font-size: 16pt; }
+  .fp-plan .fp-thin, .fp-plan .fp-line-thin, .fp-plan .fp-row-thin td, .fp-plan .fp-note,
+  .fp-plan .fp-footer, .fp-plan .fp-baseline { color: #555 !important; }
+  .fp-plan .fp-badge { border: 1px solid #111; }
+  .fp-plan .fp-table th, .fp-plan .fp-table td { border-bottom: 1px solid #bbb; padding: 0.15rem 0.4rem; }
+  .fp-plan-section, .fp-plan-item { margin-top: 0.5rem; }
+}

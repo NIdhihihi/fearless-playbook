@@ -129,7 +129,7 @@ Reads only `snapshot/`. No access to the cache.
 - Each card: plain-language sentence, both values with `n`, interval, league baseline, confidence badge, footer "association, not cause".
 - Done when: a card with `not_enough_data` shows the counts and no claim.
 
-### C7. Game plan page
+### C7. Game plan page (done)
 - `plan_text.py`: template-based text only (no AI text) from the snapshot: top 3 bans with rates and `n`, expected game flow from macro cards, the two strongest bridge results with labels, data source and build date.
 - Print stylesheet so the page prints to one page; no custom print button (use the browser print dialog or the page's export).
 - Done when: tests on text generation with invented snapshots; the page fits one page in print preview.

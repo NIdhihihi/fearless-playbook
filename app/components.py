@@ -321,6 +321,42 @@ def denial_count_table(rows: list[dict]) -> None:
         _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
 
 
+def _plan_flow_html(line: dict) -> str:
+    return (f'<div class="fp-plan-line{" fp-line-thin" if line["thin"] else ""}">'
+            f'<strong>{_e(line["title"])}:</strong> {_e(line["text"])}</div>')
+
+
+def _plan_bridge_html(item: dict) -> str:
+    return (f'<div class="fp-plan-item">{_badge_html(item["badge"])}'
+            f'<div class="fp-sentence">{_e(item["sentence"])}</div>'
+            f'<div class="fp-line">{_e(item["change_text"])}</div>'
+            '<div class="fp-footer">Association, not cause.</div></div>')
+
+
+def plan_page(plan: dict) -> None:
+    """The game plan (from plan_text.build_plan) as one HTML block inside the `fp-plan` print wrapper.
+
+    No logic: it only lays out what the plan holds. Thin values are grey; notes are shown as they are.
+    """
+    note = (lambda text: f'<div class="fp-note">{_e(text)}</div>' if text else "")
+    bans = _table(["Champion", "Banned", "Share of games", "Sample"],
+                  [(row["thin"], [row["champion"], row["count_text"], row["rate_text"], row["n_text"]])
+                   for row in plan["bans"]]) if plan["bans"] else note("No ban data in this window.")
+    bridge = "".join(_plan_bridge_html(item) for item in plan["bridge"]) \
+        + "".join(note(text) for text in plan["bridge_notes"])
+    _html(f'<div class="fp-plan{" fp-thin" if plan["thin"] else ""}">'
+          f'<div class="fp-title">Game plan: {_e(plan["title"])}</div>'
+          f'<div class="fp-caption">{_e(plan["facts"])}</div>{note(plan["thin_note"])}'
+          f'<div class="fp-caption">{_e(plan["filters"])}</div>'
+          '<div class="fp-plan-section"><div class="fp-plan-h">Top bans</div>'
+          f'<div class="fp-caption">{_e(d.phase_help(1))}</div>{bans}</div>'
+          '<div class="fp-plan-section"><div class="fp-plan-h">Expected game flow</div>'
+          + "".join(_plan_flow_html(line) for line in plan["flow"]) + note(plan["flow_note"]) + '</div>'
+          '<div class="fp-plan-section"><div class="fp-plan-h">What changes the picture</div>'
+          f'{bridge}</div>'
+          f'<div class="fp-footer">{_e(plan["footer"])}</div></div>')
+
+
 def exploratory_section(champions: list[dict] | None) -> None:
     """Collapsed single-champion splits (from the snapshot `champions` list).
 
