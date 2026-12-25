@@ -65,6 +65,7 @@ For each team and window, for game numbers 1 to 5:
 For each team and window, plus a league baseline (all teams, all games):
 - First drake, herald, tower, kill: rate the team took it first, and median `clock_s` over the games where the team took it.
 - Void grubs per game (mean), Baron first rate, game length median, win rate.
+- Objective priority: average, per game, the share of first dragon, Herald, Void Grubs and first tower races won by 900 s; ties and races with no first taker are excluded. Its `n` is games with at least one decided race.
 - Kills and towers lead at 15:00: team count minus opponent count of kill and tower events with `clock_s <= 900`, mean and median.
 - Done when: tests with an invented game; medians are shown only when `n >= MIN_N`.
 
@@ -121,7 +122,7 @@ Reads only `snapshot/`. No access to the cache.
 - Done when: values with `series_n < 5` are hidden or greyed with an explanation.
 
 ### C5. Macro fingerprint page (done)
-- Cards: first drake, herald, tower, kill, grubs, Baron, game length, lead at 15:00. Each shows the team value, the league baseline, `n`.
+- Cards: first drake, herald, tower, kill, grubs, Baron, objective priority (B3), game length, lead at 15:00. Each shows the team value, the league baseline, `n`.
 - Done when: medians below `MIN_N` show "not enough data".
 
 ### C6. Bridge page (done)
@@ -134,7 +135,7 @@ Reads only `snapshot/`. No access to the cache.
 - Print stylesheet so the page prints to one page; no custom print button (use the browser print dialog or the page's export).
 - Done when: tests on text generation with invented snapshots; the page fits one page in print preview.
 
-### C8. Polish pass
+### C8. Polish pass (done)
 - Apply `DESIGN.md`: palette, Plotly template, tabular numbers, chart titles and units, empty and thin-sample states, contrast and font checks.
 - Done when: a walk-through of all pages has no unlabelled number, no unreadable text and no missing `n`.
 

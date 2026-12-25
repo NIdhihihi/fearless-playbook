@@ -22,7 +22,7 @@ OUTCOME_TEXT = {"first_drake": "how often they take the first drake",
                 "first_tower_time": "the median time to their first tower",
                 "kills_lead_15": "their median kill lead at 15:00",
                 "towers_lead_15": "their median tower lead at 15:00",
-                "gold_lead_15": "their median gold lead at 15:00",
+                "gold_lead_15": "their median gold lead at the first recorded state at or after 15:00",
                 "game_length": "the median game length",
                 "win_rate": "their win rate"}
 CAPTIONS = {"rate": "of games", "seconds": "min:sec", "kills": "kill lead at 15:00",
@@ -59,7 +59,7 @@ PHASE_HELP = {1: "Ban round 1: the first bans, made before the sixth champion is
 PLAYER_CHAMPIONS = 5  # champions shown per player
 FEARLESS_KEYS = ("usual_picks", "by_game")
 MACRO_KEYS = ("first_drake", "first_herald", "first_tower", "first_kill", "grubs", "baron_first",
-              "game_length", "gold_lead_15", "kills_lead_15")
+              "objective_priority", "game_length", "gold_lead_15", "kills_lead_15")
 # One line is (label, value field, n field, kind). A first-objective card has a rate and a median time.
 FIRST_LINES = ("Took it first", "value", "n", "rate"), ("Median time", "median_s", "n_median", "seconds")
 MACRO_ROWS = (
@@ -74,10 +74,16 @@ MACRO_ROWS = (
     ("baron_first", "Baron first",
      "Baron: the biggest neutral monster, taken late; a large power boost for the team that kills it.",
      (("Took it first", "value", "n", "rate"),)),
+    ("objective_priority", "Objective priority",
+     "By 15:00, compare who takes the first dragon, Rift Herald, Void Grubs and first tower. "
+     "For each game, divide races this team wins by all decided races, then average the game shares. "
+     "Ties and objectives not taken by then are excluded; n counts games with at least one decided race.",
+     (("Average share", "value", "n", "rate"),)),
     ("game_length", "Game length", "How long a game lasts from start to finish.",
      (("Median", "median_s", "n", "seconds"),))), (
     ("gold_lead_15", "Gold lead at 15:00",
-     "Extra gold earned at the 15-minute mark; positive means the team is ahead.",
+     "Team net worth minus the opponent's at the first recorded game state at or after 15:00; "
+     "positive means the team has more gold.",
      (("Median lead", "median", "n", "gold"),)),
     ("kills_lead_15", "Kills lead at 15:00",
      "Extra champion kills at the 15-minute mark; positive means the team is ahead.",
@@ -173,7 +179,7 @@ def fallback_sections(by_game: list[dict] | None, first_game: int = FALLBACK_FIR
 
 
 def has_macro(block: dict | None) -> bool:
-    """False for a snapshot built before the macro block existed (the page then asks for a rebuild)."""
+    """False for a snapshot missing a required macro metric (the page then asks for a rebuild)."""
     return bool(block) and all(key in block for key in MACRO_KEYS)
 
 
@@ -204,7 +210,7 @@ def _macro_line(label: str, field: str, n_field: str, kind: str, team: dict, lea
 
 
 def macro_cards(team: dict, league: dict | None) -> list[list[dict]]:
-    """Three rows of macro cards (4, 3 and 2 cards) from a team's macro block and the league macro block.
+    """Three rows of macro cards (4, 4 and 2 cards) from team and league macro blocks.
 
     A card is {title, help, lines}; see `_macro_line`. `league` may be None or empty: no baselines.
     """

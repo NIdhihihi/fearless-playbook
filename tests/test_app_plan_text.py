@@ -21,6 +21,7 @@ def _macro(**changes) -> dict:
     base = {"first_drake": _first(0.6, 20, 450, 12), "first_herald": _first(0.5, 20, None, 5),
             "first_tower": _first(0.55, 20, 780, 11), "first_kill": _first(0.5, 20, 200, 10),
             "grubs": {"value": 2.1333, "n": 20}, "baron_first": {"value": 0.35, "count": 7, "n": 20},
+            "objective_priority": {"value": 0.5, "n": 20},
             "game_length": {"median_s": 1900, "n": 20},
             "gold_lead_15": {"mean": 900.0, "median": 1250.0, "n": 18},
             "kills_lead_15": {"mean": -0.5, "median": -1.0, "n": 20}}
@@ -76,7 +77,8 @@ def test_game_flow_has_five_lines_with_team_value_baseline_and_n():
     assert lines[0]["text"] == ("Takes the first drake in 60% of games (league 50%, in 20 games); "
                                 "median time 7:30 (league 8:00, in 12 games).")
     assert lines[3]["text"] == "Games last a median of 31:40 (league 31:40, in 20 games)."
-    assert lines[4]["text"] == "Median gold lead at 15:00 is +1,250 gold (league +1,250 gold, in 18 games)."
+    assert lines[4]["text"] == ("Median gold lead at the first recorded state at or after 15:00 is "
+                                "+1,250 gold (league +1,250 gold, in 18 games).")
     assert (lines[0]["n_text"], lines[0]["baseline_text"], lines[0]["thin"]) == ("in 20 games", "50%", False)
 
 

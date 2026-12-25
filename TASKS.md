@@ -37,7 +37,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 ## Week 4 (Dec 29 to Jan 4): product and deploy. Gate: deployed and usable by someone else
 
 - [x] One-page game plan (C7)
-- [ ] Polish, low-sample and empty states
+- [x] Polish, low-sample and empty states (C8)
 - [ ] Deploy the aggregate-only demo; stays live and free through Feb 3, 2027
 - [ ] One outside tester with no help
 - [ ] Should items if on schedule

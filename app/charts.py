@@ -9,10 +9,32 @@ import plotly.graph_objects as go
 from display import thin_note
 
 CHART_ROWS = 10  # the table shows up to TABLE_ROWS; the chart shows the top of it
-ACCENT = "#22D3EE"
+ACCENT = "#22D3EE"  # the palette lives here; style.css and .streamlit/config.toml use the same hex values
 GREY = "#9AA6B8"
 TEXT = "#E6EDF7"
 GRID = "#26324A"
+BACKGROUND = "#0B1426"
+FONT_SIZE = 13  # chart text: ticks, axis titles, bar and point labels (never under 12)
+TITLE_SIZE = 15
+
+
+def _axis(title: str, **options) -> dict:
+    return {"title": {"text": title, "font": {"size": FONT_SIZE}}, "gridcolor": GRID,
+            "tickfont": {"size": FONT_SIZE}, **options}
+
+
+def apply_style(figure: go.Figure, title: str, height: int, margin: dict, xaxis: dict, yaxis: dict) -> go.Figure:
+    """The one chart style: transparent background, light text, grid colour, readable font sizes.
+
+    Each axis dict holds its `title` (required) and any other Plotly axis options.
+    """
+    figure.update_layout(
+        title={"text": title, "font": {"size": TITLE_SIZE}}, showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": TEXT, "size": FONT_SIZE}, height=height, margin=margin,
+        xaxis=_axis(**xaxis), yaxis=_axis(**yaxis))
+    figure.update_traces(textfont={"color": TEXT, "size": FONT_SIZE})
+    return figure
 
 
 def chart_title(title: str, rows: list[dict]) -> str:
@@ -36,16 +58,13 @@ def collapse_figure(points: list[dict], title: str) -> go.Figure:
         mode="lines+markers+text", text=[point["share_text"] for point in points],
         textposition="top center", connectgaps=False, line={"color": ACCENT, "shape": "linear"},
         marker={"color": ACCENT, "size": 10}, cliponaxis=False, hoverinfo="skip"))
-    figure.update_layout(
-        title={"text": collapse_title(title, points), "font": {"size": 15}}, showlegend=False,
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font={"color": TEXT, "size": 13},
-        height=340, margin={"l": 10, "r": 20, "t": 50, "b": 60},
-        xaxis={"title": "Game number in the series", "gridcolor": GRID, "tickmode": "array",
-               "tickvals": [point["label"] for point in points],
-               "ticktext": [f"{point['label']}<br>{point['n_label']}" for point in points]},
-        yaxis={"title": "Usual picks locked (%)", "range": [0, 115], "tickvals": [0, 25, 50, 75, 100],
-               "ticksuffix": "%", "gridcolor": GRID})
-    return figure
+    return apply_style(
+        figure, collapse_title(title, points), 340, {"l": 10, "r": 20, "t": 50, "b": 60},
+        {"title": "Game number in the series", "tickmode": "array",
+         "tickvals": [point["label"] for point in points],
+         "ticktext": [f"{point['label']}<br>{point['n_label']}" for point in points]},
+        {"title": "Usual picks locked (%)", "range": [0, 115], "tickvals": [0, 25, 50, 75, 100],
+         "ticksuffix": "%"})
 
 
 def bar_figure(rows: list[dict], title: str, limit: int = CHART_ROWS) -> go.Figure:
@@ -57,10 +76,7 @@ def bar_figure(rows: list[dict], title: str, limit: int = CHART_ROWS) -> go.Figu
                 "pattern": {"shape": ["/" if row["thin"] else "" for row in shown]}},
         text=[f"{row['rate_text']} ({row['count_text']})" for row in shown], textposition="outside",
         cliponaxis=False, hoverinfo="skip"))
-    figure.update_layout(
-        title={"text": chart_title(title, rows), "font": {"size": 15}}, showlegend=False,
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", font={"color": TEXT, "size": 13},
-        height=max(160, 60 + 34 * len(shown)), margin={"l": 10, "r": 90, "t": 50, "b": 40},
-        xaxis={"title": "Share of games (%)", "range": [0, 100], "ticksuffix": "%", "gridcolor": GRID},
-        yaxis={"title": "Champion", "autorange": "reversed"})
-    return figure
+    return apply_style(
+        figure, chart_title(title, rows), max(160, 60 + 34 * len(shown)), {"l": 10, "r": 90, "t": 50, "b": 40},
+        {"title": "Share of games (%)", "range": [0, 100], "ticksuffix": "%"},
+        {"title": "Champion", "autorange": "reversed"})

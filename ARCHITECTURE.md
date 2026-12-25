@@ -11,9 +11,9 @@ reads only those aggregates. Raw feeds and the local cache never leave the devel
 GRID feeds (.jsonl.zst, local)
    -> extract.py            [built]   streams events into a DuckDB cache
    -> checks.py             [built]   week-1 data checks
-   -> metrics / aggregate   [partly built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label) built
+   -> metrics / aggregate   [built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label)
    -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
-   -> Streamlit app         [partly built] skeleton, sidebar, shared components, the Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge and Game plan pages built (`plan_text.py` words the plan); the polish pass is planned; reads the snapshot
+   -> Streamlit app         [partly built] skeleton, sidebar, shared components, the Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge and Game plan pages built (`plan_text.py` words the plan); C8 polish complete; league/patch filters and deploy remain; reads the snapshot
 ```
 
 ## Stack
@@ -85,7 +85,7 @@ with the highest game sequence number at that moment. Some feeds emit only typed
 events, others only a generic dragon event, others both; the extractor merges them into
 one `dragon` kind and keeps the type.
 
-## Metric definitions (draft, Fearless pool and macro metrics built, the rest planned)
+## Metric definitions (draft, Fearless pool, macro and bridge metrics built)
 
 A game belongs to a team if the team played it. Every rate carries its game count.
 Each draft action has a `phase`, set from its position relative to the picks, not from a ban
@@ -102,7 +102,7 @@ picks 7 to 10 and bans after the sixth pick are phase 2.
 | Pool collapse | For game n, the share of the team's usual picks (its ten most picked champions in the window) that are locked at the start of game n (picked by either team in games 1 to n-1 of the series); a share needs at least 5 usable series that reached game n, and a window needs at least 5 games for usual picks. Game n of a series is usable only if every game number 1 to n-1 of that series is among the kept games | 5 series per game number |
 | First drake, herald, tower, kill | Games where the team took it first / games played (a tie in the same second counts for neither team; elder drakes and events without a team are ignored), and the median game-clock second over the games where the team took it first; the median is null below 8 such games | 8 |
 | Void grubs, Baron | Mean grubs the team killed per game; Baron: games where the team took it first / games played | 8 |
-| Objective priority | Share of early objectives taken before the opponent | 8 |
+| Objective priority | In each game, the share of first dragon, Herald, Void Grubs and first tower races won by the team by 900 s; average per-game shares over games with at least one decided race. Ties and races with no first taker by 900 s are excluded; `n` counts those games | 8 |
 | Game length, win rate | Median seconds at game end; games won / games with a recorded winner | 8 |
 | Early lead at 15:00 | Team champion kills and towers minus the opponent's, each counted up to `clock_s` 900 (inclusive); mean and median per game, the median null below 8 games | 8 |
 | Gold lead at 15:00 (`gold_lead_15`) | Team net worth minus the opponent's at the 900 s `team_nw` reading (first state at or after 900 s); mean and median per game, the median null below 8 games; only games where both teams have a reading count in `n` | 8 |
@@ -112,7 +112,7 @@ Draft metrics (`metrics/draft.py`) are tables of the top 15 rows by count, then 
 with their `n_games`, so the UI can grey them. Only bans made by the team count.
 
 Macro metrics (`metrics/macro.py`) are dicts that carry `n`; the league baseline pools every team-game (two per
-game), so its first-objective rates are about 50% by construction.
+game), so its first-objective rates and objective-priority share are about 50% by construction.
 
 ## The bridge (built)
 

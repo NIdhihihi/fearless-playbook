@@ -4,6 +4,7 @@ Pure functions on DataFrames. Every metric is a dict that carries its sample siz
 None below MIN_N. Rates divide by every game of the window, so a game where nobody took an
 objective (or two teams took it in the same second) counts as "not first" for both teams.
 The gold lead (B4) counts only games where both teams have a team_nw reading at the 900 s mark.
+Objective priority averages each game's share of decided first-objective races won by 900 s.
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from .draft import find_team_id
 LEAD_SECONDS = 900  # 15:00 of game time, inclusive
 # metric name -> event kind in the cache ('elder' drakes are a separate kind and not counted)
 FIRST_KINDS = {"drake": "dragon", "herald": "herald", "tower": "tower", "kill": "kill"}
+OBJECTIVE_PRIORITY_KINDS = ("dragon", "herald", "grub", "tower")
 
 
 def team_games(games: pd.DataFrame) -> pd.DataFrame:
@@ -46,6 +48,25 @@ def first_taker(events: pd.DataFrame, kind: str) -> pd.DataFrame:
     earliest = earliest.drop_duplicates(["game_id", "team_id"])
     unique = earliest.groupby("game_id")["team_id"].transform("size") == 1
     return earliest.loc[unique, ["game_id", "team_id", "clock_s"]].reset_index(drop=True)
+
+
+def objective_priority_at(events: pd.DataFrame, tg: pd.DataFrame, seconds: int = LEAD_SECONDS) -> dict:
+    """Mean per-game share of decided early objective races won; n counts games with a decided race.
+
+    A race is one first dragon, Herald, grub or tower event at or before `seconds`. Ties and
+    objectives with no first taker are excluded from that game's denominator.
+    """
+    objective_events = events[events["game_id"].isin(tg["game_id"]) & (events["clock_s"] <= seconds)]
+    firsts = pd.concat([first_taker(objective_events, kind) for kind in OBJECTIVE_PRIORITY_KINDS],
+                       ignore_index=True)
+    if firsts.empty:
+        return {"value": None, "n": 0}
+    wins = firsts.groupby(["game_id", "team_id"]).size().rename("wins").reset_index()
+    decided = firsts.groupby("game_id").size().rename("decided").reset_index()
+    shares = (tg[["game_id", "team_id"]].merge(wins, on=["game_id", "team_id"], how="left")
+              .merge(decided, on="game_id", how="left").dropna(subset=["decided"]))
+    shares["share"] = shares["wins"].fillna(0) / shares["decided"]
+    return {"value": float(shares["share"].mean()) if len(shares) else None, "n": len(shares)}
 
 
 def _counts(events: pd.DataFrame, kind: str, max_s: int | None = None) -> dict:
@@ -118,6 +139,7 @@ def macro_metrics(tg: pd.DataFrame, events: pd.DataFrame, team_nw: pd.DataFrame 
     out["game_length"] = {"median_s": _median(length), "n": len(length)}
     won = tg["won"].dropna()
     out["win_rate"] = _rate(won.sum(), len(won))
+    out["objective_priority"] = objective_priority_at(events, tg)
     out["kills_lead_15"] = _lead_metric(lead_at(events, tg, "kill"))
     out["towers_lead_15"] = _lead_metric(lead_at(events, tg, "tower"))
     out["gold_lead_15"] = _lead_metric(gold_lead_at(team_nw, tg).dropna())

@@ -56,3 +56,7 @@
 - C6 decisions: a section where every result is not_enough_data shows one notice with both group counts instead of nine identical cards; champion cards under 8 games on a side are hidden and counted, with no league baseline; 422 tests pass, data check OK. Next task: C7 (Game plan page).
 - C7 done: Game plan page (plan_text.py for wording, plan_page for layout, print CSS) with top bans, expected game flow, the two strongest bridge results and a source and build-date footer.
 - C7 decisions: first-round bans only; bridge results ranked strong, then suggestive, then denial, game number, side, then larger sample; a thin team gets a greyed page with no bridge claims; 445 tests pass, data check OK. Print fit in a browser preview still to confirm. Next task: C8 (Polish pass).
+
+## Dec 25, 2026
+- C8 polish is complete, with shared chart styling, contrast checks and number-with-sample page tests. A later user-approved follow-up adds objective priority to the macro metric and page; `MIN_N` remains 8.
+- Objective priority averages each game's share of decided first dragon, Rift Herald, Void Grubs and first tower races won by 15:00; ties and no-taker races are excluded. Gold lead uses the first net-worth sample at or after the 15:00 target. Verification: 496 tests passed; `scripts/check_no_data.sh` reported OK. Browser walk-through and game-plan print preview remain manual; next task: E1 (CI).

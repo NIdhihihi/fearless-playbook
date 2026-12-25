@@ -1,6 +1,11 @@
 """Draft bar charts (thin rows grey, unit and n in the title) and the collapse line (invented rows)."""
-from charts import ACCENT, CHART_ROWS, GREY, bar_figure, chart_title, collapse_figure, collapse_title
+from pathlib import Path
+
+from charts import (ACCENT, BACKGROUND, CHART_ROWS, GREY, GRID, TEXT, bar_figure, chart_title, collapse_figure,
+                    collapse_title)
 from display import collapse_points, draft_rows
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _rows(n_games: int, count: int = 14) -> list[dict]:
@@ -68,3 +73,34 @@ def test_an_empty_table_gives_an_empty_chart_with_axis_labels():
     assert "n = 0" in figure.layout.title.text
     assert figure.layout.xaxis.title.text == "Share of games (%)"
     assert figure.layout.yaxis.title.text == "Champion"
+
+
+def _all_figures():
+    return [bar_figure(_rows(20), "Bans"), bar_figure(_rows(5, 4), "Picks"), bar_figure([], "Bans"),
+            collapse_figure(_points([0.0, 0.25, None], [12, 10, 3]), "Collapse"), collapse_figure([], "Collapse")]
+
+
+def test_every_figure_shares_one_style_with_readable_text():
+    for figure in _all_figures():
+        layout = figure.layout
+        assert layout.paper_bgcolor == "rgba(0,0,0,0)" and layout.font.color == TEXT
+        assert layout.font.size >= 12 and layout.title.font.size >= 12
+        for axis in (layout.xaxis, layout.yaxis):
+            assert axis.title.text and axis.title.font.size >= 12 and axis.tickfont.size >= 12
+            assert axis.gridcolor == GRID
+        assert figure.data[0].textfont.size >= 12 and figure.data[0].textfont.color == TEXT
+
+
+def test_every_figure_title_has_a_unit_and_n():
+    for figure in _all_figures():
+        title = figure.layout.title.text
+        assert "n = " in title and "(" in title and "share" in title
+
+
+def test_palette_matches_the_stylesheet_and_the_theme_config():
+    css = (ROOT / "app" / "style.css").read_text(encoding="utf-8").upper()
+    config = (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8").upper()
+    for colour in (ACCENT, GREY, TEXT, GRID):
+        assert colour.upper() in css
+    for colour in (ACCENT, TEXT, BACKGROUND):
+        assert colour.upper() in config

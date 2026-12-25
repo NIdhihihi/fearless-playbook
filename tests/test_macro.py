@@ -98,6 +98,34 @@ def test_first_taker_skips_events_without_a_team_and_other_kinds():
     assert first_taker(ev, "dragon").to_dict("records") == [{"game_id": "a", "team_id": "T1", "clock_s": 700}]
 
 
+def test_objective_priority_averages_per_game_share_of_decided_races_through_900_seconds():
+    games = _games([(1, "T1", "X", None, 1800), (2, "T1", "X", None, 1800),
+                    (3, "T1", "X", None, 1800)])
+    events = _events([
+        ("g1", "dragon", 900, "T1"), ("g1", "dragon", 901, "X"),
+        ("g1", "herald", 700, "X"), ("g1", "herald", 800, "T1"),
+        ("g1", "grub", 500, "T1"), ("g1", "grub", 510, "X"),
+        ("g1", "tower", 899, "T1"), ("g1", "tower", 901, "X"),
+        ("g2", "dragon", 500, "X"), ("g2", "dragon", 600, "T1"),
+        ("g2", "herald", 450, "T1"), ("g2", "herald", 450, "X"),
+        ("g2", "tower", 901, "T1"),
+        ("g3", "dragon", 901, "T1"), ("g3", "grub", 500, None),
+    ])
+
+    team = team_macro(games, events, "T1", "all")["objective_priority"]
+    league = league_macro(games, events)["objective_priority"]
+
+    assert team == {"value": 0.375, "n": 2}  # (3 / 4 + 0 / 1) / 2; g3 has no decided race
+    assert league == {"value": 0.5, "n": 4}  # both teams' two decided games, averaged per game
+
+
+def test_objective_priority_is_null_when_no_early_race_has_a_decided_taker():
+    games = _games([(1, "T1", "X", None, 1800)])
+    events = _events([("g1", "dragon", 901, "T1"), ("g1", "herald", 900, None)])
+
+    assert team_macro(games, events, "T1", "all")["objective_priority"] == {"value": None, "n": 0}
+
+
 def test_lead_at_counts_up_to_900_inclusive_and_subtracts_the_opponent():
     tg = team_games(_games([(1, "T1", "X", None, 1800)]))
     ev = _events([("g1", "tower", 900, "T1"), ("g1", "tower", 901, "T1"), ("g1", "tower", 100, "X"),

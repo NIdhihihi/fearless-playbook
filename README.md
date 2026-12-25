@@ -7,17 +7,17 @@ back every claim.
 Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 (Macro Scouting and Draft Management). Solo project.
 
-> **Status:** the data pipeline is done: extractor, cleaning, roles, game order, data checks
-> and tests, the draft, Fearless pool, macro and bridge metrics, the statistics helpers (`stats.py`)
-> and the snapshot builder (`snapshot.py`). The Streamlit app is partly built (sidebar, shared components,
-> the Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge and Game plan pages); the polish pass is next
-> (see `BACKLOG.md` and `TASKS.md`).
+> **Status:** the data pipeline, metrics (including objective priority), snapshot builder and Streamlit
+> pages through C7 are built; C8 polish is complete. Remaining MVP work is listed in
+> `BACKLOG.md` and `TASKS.md`, including league and patch filters, deployment, outside testing
+> and submission materials.
 
 ## What it does (target)
 
 1. **Draft tendencies:** what an opponent picks and bans, and how their pool shrinks
    across a Fearless series.
-2. **Macro fingerprint:** how fast they take early objectives, with league baselines.
+2. **Macro fingerprint:** how often they win early races for dragon, Herald, grubs and the first tower,
+   with league baselines.
 3. **The bridge:** how the draft changes the macro profile, with sample sizes, intervals
    and a confidence label on every claim.
 4. **Game plan:** a one-page printable summary for the coach.
@@ -61,6 +61,7 @@ python -m fearless_playbook.extract --limit 5   # quick smoke test
 python -m fearless_playbook.extract             # full build into a local DuckDB cache
 python -m fearless_playbook.checks --teams "Cloud9 Kia" "T1" "G2 Esports"
 python -m fearless_playbook.metrics.draft --team "Cloud9 Kia" --window all   # draft aggregates
+python -m fearless_playbook.snapshot             # refresh the aggregate snapshot after metric changes
 streamlit run app/Home.py                       # the app; reads only the committed snapshot/ folder
 pytest
 ```
@@ -72,8 +73,8 @@ and DataGrip for browsing the local cache. The `.idea` and `.junie` folders are 
 
 ## Data and licensing
 
-GRID data and anything derived from it is never committed or published; only code and
-aggregate results are public. See `RULES.md`. The data is provided by GRID for the
+GRID source data and the local cache are never committed. Only aggregate outputs are
+published, as described in `RULES.md`. The data is provided by GRID for the
 hackathon and is not part of this repository. This project is not endorsed by Riot Games.
 
 ## License

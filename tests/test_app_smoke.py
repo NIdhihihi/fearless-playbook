@@ -58,7 +58,7 @@ def _fearless(n_games: int) -> dict:
             "excluded_series": 1, "by_game": by_game}
 
 
-def _macro(n: int, rate: float = 0.6, time_s: float = 450) -> dict:
+def _macro(n: int, rate: float = 0.6, time_s: float = 450, priority: float = 0.55) -> dict:
     """An invented macro block over n games. A median needs 8 games behind it (as in the snapshot)."""
     def first():
         return {"value": rate, "count": round(rate * n), "n": n,
@@ -69,6 +69,7 @@ def _macro(n: int, rate: float = 0.6, time_s: float = 450) -> dict:
 
     return {"first_drake": first(), "first_herald": first(), "first_tower": first(), "first_kill": first(),
             "grubs": {"value": 2.1333, "n": n}, "baron_first": {"value": 0.35, "count": round(0.35 * n), "n": n},
+            "objective_priority": {"value": priority if n else None, "n": n},
             "game_length": {"median_s": median(1900), "n": n},
             "gold_lead_15": {"mean": 900.0, "median": median(1250.0), "n": n},
             "kills_lead_15": {"mean": -0.5, "median": median(-1.0), "n": n}}
@@ -112,7 +113,7 @@ def snapshot(tmp_path, monkeypatch):
     manifest = {"built_on": "2026-01-01", "software_version": "test", "windows": ["all", "last_20", "last_10"],
                 "counts": {"teams": 3, "games": 49}, "teams": TEAMS}
     (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-    league = {"macro": _macro(400, rate=0.5, time_s=480), "bridge": {}}
+    league = {"macro": _macro(400, rate=0.5, time_s=480, priority=0.5), "bridge": {}}
     (tmp_path / "league.json").write_text(json.dumps(league), encoding="utf-8")
     for team in TEAMS:
         windows = {window: {"counts": {"n_games": games, "n_series": series}, "draft": _draft(games),
@@ -379,18 +380,18 @@ def _macro_page(selection: dict | None = None) -> AppTest:
 
 
 TITLES = ["First drake", "First herald", "First tower", "First kill", "Void grubs", "Baron first",
-          "Game length", "Gold lead at 15:00", "Kills lead at 15:00"]
+          "Objective priority", "Game length", "Gold lead at 15:00", "Kills lead at 15:00"]
 
 
-def test_macro_page_shows_nine_cards_with_values_n_and_league_baselines(snapshot):
+def test_macro_page_shows_ten_cards_with_values_n_and_league_baselines(snapshot):
     at = _macro_page()
     assert not at.exception
     assert [title.value for title in at.title] == ["How do their games start?"]
     text = page_text(at)
-    assert all(title in text for title in TITLES) and text.count('<div class="fp-card"') == 9
+    assert all(title in text for title in TITLES) and text.count('<div class="fp-card"') == 10
     assert "Bravo" in text and "30 games in this window" in text and "no league or patch filter yet" in text
     assert "in 30 games" in text and "in 15 games" in text  # rates, and the games behind each median time
-    assert "60%" in text and "7:30" in text and "2.1 grubs" in text and "31:40" in text
+    assert "60%" in text and "7:30" in text and "2.1 grubs" in text and "55%" in text and "31:40" in text
     assert "+1,250 gold" in text and "\u22121 kills" in text
     assert "League: 50%" in text and "League: 8:00" in text and "League: 2.1 grubs" in text
     assert "all teams and all games" in text and "Association, not cause" in text
@@ -431,6 +432,18 @@ def test_an_old_snapshot_without_macro_asks_for_a_rebuild(snapshot):
     text = page_text(at)
     assert not at.exception and "no macro data" in text and "python -m fearless_playbook.snapshot" in text
     assert "First drake" not in text
+
+
+def test_a_macro_snapshot_without_objective_priority_asks_for_a_rebuild(snapshot):
+    path = snapshot / "teams" / "t2.json"
+    content = json.loads(path.read_text(encoding="utf-8"))
+    content["windows"]["all"]["macro"].pop("objective_priority")
+    path.write_text(json.dumps(content), encoding="utf-8")
+
+    at = _macro_page()
+    text = page_text(at)
+    assert not at.exception and "no macro data" in text
+    assert "python -m fearless_playbook.snapshot" in text and "First drake" not in text
 
 
 def test_a_missing_league_baseline_still_shows_the_team_numbers_with_a_note(snapshot):
@@ -592,6 +605,41 @@ def test_game_plan_follows_the_team_and_window_selection(snapshot):
     assert not at.exception and "20 games \u00b7 8 series \u00b7 Last 20 games" in text and "30 games \u00b7" not in text
     at.sidebar.selectbox[0].select("t1").run()
     assert "Game plan: Alpha" in page_text(at)
+
+
+WALK = {"normal": ("t2", "all"), "thin": ("t1", "all"), "short window": ("t2", "last_10"),
+        "empty": ("t3", "last_10")}
+
+
+def _walk(page: str, team: str, window: str) -> AppTest:
+    at = run(page)
+    at.sidebar.selectbox[0].select(team)
+    at.sidebar.radio[0].set_value(window)
+    return at.run()
+
+
+@pytest.mark.parametrize("case", WALK)
+@pytest.mark.parametrize("page", ["Home.py"] + [f"pages/{name}" for name in PAGES])
+def test_walk_through_every_page_has_no_value_without_its_n_and_no_unlabelled_empty_state(snapshot, page, case):
+    team, window = WALK[case]
+    at = _walk(page, team, window)
+    assert not at.exception
+    text = page_text(at)
+    assert text.count('class="fp-value"') == text.count('class="fp-n"')  # every big number has its n line
+    for n_line in text.split('class="fp-n">')[1:]:
+        assert any(char.isdigit() for char in n_line.split("</div>")[0])
+    if case == "empty" and page != "Home.py":
+        assert "Nothing to show" in text and "Last 10 games" in text and "fp-value" not in text
+    if case == "thin" and page != "Home.py":
+        assert "Under 8 games" in text or "under 8 games" in text.lower()
+
+
+def test_every_bridge_card_footer_says_association_not_cause_and_gives_its_n(snapshot):
+    text = page_text(_bridge_page())
+    footers = text.split('class="fp-footer">')[1:]
+    assert len(footers) >= 27 + 1
+    assert all("Association, not cause" in f.split("</div>")[0] for f in footers)
+    assert all("games" in f.split("</div>")[0] for f in footers)
 
 
 def test_selection_follows_the_user_across_pages(snapshot):

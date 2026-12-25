@@ -66,7 +66,8 @@ def game_flow(macro: dict, league: dict | None) -> list[dict]:
                             f"Games last a median of {_value(length)} {_detail(length)}.", length))
     gold = cards[titles["gold_lead_15"]]["lines"][0]
     lines.append(_flow_line("gold_lead_15", titles["gold_lead_15"],
-                            f"Median gold lead at 15:00 is {_value(gold)} {_detail(gold)}.", gold))
+                            f"Median gold lead at the first recorded state at or after 15:00 is "
+                            f"{_value(gold)} {_detail(gold)}.", gold))
     return lines
 
 

@@ -121,6 +121,9 @@ def test_team_blocks_equal_the_direct_metric_outputs(files, world):
         assert got["macro"] == clean(team_macro(games, events, "T1", window, nw))
         league = league_bridge(games, drafts, events, window, nw)
         assert got["bridge"] == clean(team_bridge(games, drafts, events, "T1", window, nw, league))
+    assert files["teams/T1.json"]["windows"]["all"]["macro"]["objective_priority"] == {
+        "value": 1.0, "n": 12}
+    assert files["league.json"]["macro"]["objective_priority"] == {"value": 0.5, "n": 30}
 
 
 def test_the_league_file_has_the_macro_baseline_and_a_bridge_per_window(files, world):
