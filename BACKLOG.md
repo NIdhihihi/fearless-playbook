@@ -158,7 +158,7 @@ Reads only `snapshot/`. No access to the cache.
 
 ## Part E: quality, CI and deploy
 
-### E1. CI
+### E1. CI (done)
 - GitHub Actions workflow: Python 3.12, install, `pytest`, `bash scripts/check_no_data.sh` on every push.
 
 ### E2. App requirements and deploy

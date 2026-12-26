@@ -60,3 +60,7 @@
 ## Dec 25, 2026
 - C8 polish is complete, with shared chart styling, contrast checks and number-with-sample page tests. A later user-approved follow-up adds objective priority to the macro metric and page; `MIN_N` remains 8.
 - Objective priority averages each game's share of decided first dragon, Rift Herald, Void Grubs and first tower races won by 15:00; ties and no-taker races are excluded. Gold lead uses the first net-worth sample at or after the 15:00 target. Verification: 496 tests passed; `scripts/check_no_data.sh` reported OK. Browser walk-through and game-plan print preview remain manual; next task: E1 (CI).
+
+## Dec 26, 2026
+- E1 done: added GitHub Actions CI workflow (.github/workflows/ci.yml) running Python 3.12, pytest and check_no_data.sh with full git history on push and pull_request.
+- Verification: 496 tests passed and git data-safety check reported OK; next task: league/patch filters (separate session) and E2 (deploy).
