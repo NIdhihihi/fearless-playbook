@@ -161,7 +161,7 @@ Reads only `snapshot/`. No access to the cache.
 ### E1. CI (done)
 - GitHub Actions workflow: Python 3.12, install, `pytest`, `bash scripts/check_no_data.sh` on every push.
 
-### E2. App requirements and deploy
+### E2. App requirements and deploy (done)
 - `requirements.txt` for the app only (streamlit, pandas, plotly); the pipeline dependencies stay in `pyproject.toml`.
 - Deploy on Streamlit Community Cloud from the public repo; main file `app/Home.py`.
 - Verify what the platform does after inactivity and confirm the demo is reachable on the first visit; it must stay live and free through Feb 3, 2027.

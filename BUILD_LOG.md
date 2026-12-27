@@ -68,3 +68,5 @@
 ## Dec 27, 2026
 - Filters done: added pre-computed league and patch slices in snapshot.py and mutually-resetting League/Patch sidebar filters across all app pages.
 - Verification: 500 tests passed and git data-safety check reported OK; run snapshot builder locally before E2 (deploy).
+- E2 done: added app-only requirements.txt, src/ sys.path guards, and slimmed league/patch slices to the all window without exploratory champion cards (snapshot 37.2 MB -> 11.50 MB, build 46m -> 11m45s; 500 tests passed).
+- Deployed NIdhihihi/fearless-playbook (main, app/Home.py, Python 3.12) to Streamlit Community Cloud at https://fearless-playbook-agccigvjrktmregwdi3eux.streamlit.app/; verified Home, Opponent overview, Draft tendencies and LEC filter (44 teams, 1697 games, 0 errors).
