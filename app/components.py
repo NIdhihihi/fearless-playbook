@@ -435,7 +435,12 @@ def render_sidebar() -> Selection | None:
                                           key=PATCH_KEY, on_change=_on_patch_change)
     if len(league_opts) > 1 or len(patch_opts) > 1:
         st.sidebar.caption("League and patch filters apply one at a time.")
-    window = st.sidebar.radio("Window", list(WINDOWS), format_func=WINDOW_LABELS.get, key=WINDOW_KEY)
+    sliced = slice_key != "all"
+    window = st.sidebar.radio("Window", list(WINDOWS), format_func=WINDOW_LABELS.get,
+                              key=WINDOW_KEY, disabled=sliced)
+    if sliced:
+        window = "all"
+        st.sidebar.caption("Showing all games in this filter.")
     st.sidebar.caption(f"Data snapshot built {data.get('built_on', 'unknown')}.")
     return Selection(team_id, window, selected_league, selected_patch)
 

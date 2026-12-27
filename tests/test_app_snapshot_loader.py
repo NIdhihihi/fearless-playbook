@@ -121,5 +121,7 @@ def test_filter_helpers_and_slice_lookup():
     team = {"team_id": "t1", "windows": {"all": BLOCKS},
             "slices": {"league:LCK": {"all": {"counts": {"n_games": 12, "n_series": 5}, **BLOCKS}}}}
     assert window_counts(team, "all", "league:LCK") == {"n_games": 12, "n_series": 5}
+    assert window_counts(team, "last_10", "league:LCK") == {"n_games": 12, "n_series": 5}
+    assert window_block(team, "last_20", "league:LCK") == BLOCKS
     assert window_counts(team, "all", "patch:15.1") == {"n_games": 0, "n_series": 0}
     assert window_block(team, "all", "patch:15.1") == {"draft": None, "fearless": None, "macro": None, "bridge": None}

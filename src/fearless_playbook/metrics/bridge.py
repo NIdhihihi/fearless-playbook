@@ -200,7 +200,8 @@ def champion_cards(rows: pd.DataFrame, picks: list[str], team_drafts: pd.DataFra
 
 
 def team_bridge(games: pd.DataFrame, drafts: pd.DataFrame, events: pd.DataFrame, team_id: str,
-                window: str, team_nw: pd.DataFrame | None = None, league: dict | None = None) -> dict:
+                window: str, team_nw: pd.DataFrame | None = None, league: dict | None = None,
+                include_champions: bool = True) -> dict:
     """Bridge results for one team over one window ('all', 'last_20', 'last_10').
 
     Fearless denial: low (0 or 1 usual picks locked) minus high (2 or more), games 2+ only.
@@ -217,7 +218,7 @@ def team_bridge(games: pd.DataFrame, drafts: pd.DataFrame, events: pd.DataFrame,
     rows, picks = _team_rows(table[table["team_id"] == team_id], mine, team_drafts, usable_ids, locked)
     league = league or league_bridge(games, drafts, events, window, team_nw)
     splits = _splits(rows)
-    n_comparisons = len(OUTCOMES) * len(splits) + len(CHAMPION_OUTCOMES) * len(picks)
+    n_comparisons = len(OUTCOMES) * len(splits) + (len(CHAMPION_OUTCOMES) * len(picks) if include_champions else 0)
     sizes = {"denial": ("low_n", "high_n"), "game_number": ("game1_n", "later_n"),
              "side": ("blue_n", "red_n")}
     out = {"team_id": str(team_id), "team_name": _team_name(mine, team_id), "window": window,
@@ -226,7 +227,7 @@ def team_bridge(games: pd.DataFrame, drafts: pd.DataFrame, events: pd.DataFrame,
         out[condition] = {sizes[condition][0]: len(a), sizes[condition][1]: len(b),
                           "results": _condition_results(condition, a, b, league)}
     out["denial"]["denial_counts"] = denial_counts(rows["denial"])
-    out["champions"] = champion_cards(rows, picks, team_drafts, n_comparisons)
+    out["champions"] = champion_cards(rows, picks, team_drafts, n_comparisons) if include_champions else []
     return out
 
 

@@ -118,15 +118,18 @@ def _game_slices(games: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
 
 
 def _windows_block(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, events: pd.DataFrame,
-                   team_nw: pd.DataFrame, team_id: str, leagues: dict[str, dict]) -> dict:
+                   team_nw: pd.DataFrame, team_id: str, leagues: dict[str, dict],
+                   window_names: tuple[str, ...] | None = None,
+                   include_champions: bool = True) -> dict:
     windows = {}
-    for window in WINDOWS:
+    for window in (window_names or tuple(WINDOWS)):
         windows[window] = {
             "counts": _window_counts(games, team_id, window),
             "draft": team_draft_metrics(games, drafts, roles, team_id, window),
             "fearless": team_fearless_metrics(games, drafts, team_id, window),
             "macro": team_macro(games, events, team_id, window, team_nw),
-            "bridge": team_bridge(games, drafts, events, team_id, window, team_nw, leagues[window]),
+            "bridge": team_bridge(games, drafts, events, team_id, window, team_nw, leagues[window],
+                                  include_champions=include_champions),
         }
     return windows
 
@@ -136,13 +139,15 @@ def team_file(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, ev
               slice_frames: list[tuple[str, pd.DataFrame, dict[str, dict]]] | None = None) -> dict:
     """One team's file: the window counts and the four metric blocks per window, plus filter slices.
 
-    `leagues` is the league bridge per window for all games.
+    `leagues` is the league bridge per window for all games. League and patch slices store only
+    the 'all' window without exploratory champion cards to keep the snapshot under MAX_BYTES.
     """
     windows = _windows_block(games, drafts, roles, events, team_nw, team_id, leagues)
     slices = {}
     for slice_key, sub_games, sub_leagues in (slice_frames or []):
         if _n_games(sub_games, team_id) > 0:
-            slices[slice_key] = _windows_block(sub_games, drafts, roles, events, team_nw, team_id, sub_leagues)
+            slices[slice_key] = _windows_block(sub_games, drafts, roles, events, team_nw, team_id,
+                                               sub_leagues, window_names=("all",), include_champions=False)
     out = {"team_id": team_id, "team_name": _team_name(games, team_id), "windows": windows}
     if slices:
         out["slices"] = slices
@@ -190,7 +195,7 @@ def build_snapshot(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFram
     slice_baselines: dict[str, dict] = {}
     slice_frames: list[tuple[str, pd.DataFrame, dict[str, dict]]] = []
     for slice_key, sub_games in extra_slices:
-        sub_leagues = {window: league_bridge(sub_games, drafts, events, window, team_nw) for window in WINDOWS}
+        sub_leagues = {"all": league_bridge(sub_games, drafts, events, "all", team_nw)}
         slice_baselines[slice_key] = {"macro": league_macro(sub_games, events, team_nw), "bridge": sub_leagues}
         slice_frames.append((slice_key, sub_games, sub_leagues))
     files = {"manifest.json": manifest(games, ids, built_on, extra_slices),

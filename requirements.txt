@@ -1,0 +1,4 @@
+# App-only dependencies for Streamlit Community Cloud (pipeline deps stay in pyproject.toml).
+streamlit>=1.36
+pandas>=2.0
+plotly>=5.20

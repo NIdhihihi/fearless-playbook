@@ -292,7 +292,10 @@ def test_league_and_patch_slices_are_built_and_pass_privacy_check(world, tmp_pat
     assert [t["team_id"] for t in manifest["slice_teams"]["league:LCK"]] == ["T1", "X"]
     assert [t["team_id"] for t in manifest["slice_teams"]["league:LEC"]] == ["X", "Z"]
     assert "league:LCK" in files["league.json"]["slices"]
+    assert list(files["league.json"]["slices"]["league:LCK"]["bridge"]) == ["all"]
     assert "league:LCK" in files["teams/T1.json"]["slices"]
+    assert list(files["teams/T1.json"]["slices"]["league:LCK"]) == ["all"]
+    assert files["teams/T1.json"]["slices"]["league:LCK"]["all"]["bridge"]["champions"] == []
     assert "league:LEC" not in files["teams/T1.json"]["slices"]
     assert files["teams/T1.json"]["slices"]["league:LCK"]["all"]["counts"] == {"n_games": 12, "n_series": 4}
     out = tmp_path / "snap"

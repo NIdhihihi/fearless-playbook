@@ -6,6 +6,13 @@ reference group to the situation in the "When ..." clause (see `bridge_view`).
 """
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
+
 from fearless_playbook.constants import MIN_N, MIN_SERIES, OUTCOMES, STRONG_N
 from fearless_playbook.metrics.bridge import LOW_DENIAL_MAX
 

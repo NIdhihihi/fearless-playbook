@@ -2,7 +2,12 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+_SRC = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC not in sys.path:
+    sys.path.insert(0, _SRC)
 
 from fearless_playbook.config import snapshot_dir
 from fearless_playbook.constants import MIN_N
@@ -116,6 +121,8 @@ def window_block(team: dict, window: str, slice_name: str = "all") -> dict:
             return {key: None for key in BLOCKS}
         windows = slices[slice_name]
     block = windows.get(window)
+    if block is None and slice_name != "all":
+        block = windows.get("all")
     if block is None:
         raise SnapshotError(f"Team {team.get('team_id')!r} has no {window!r} window")
     return {key: block.get(key) for key in BLOCKS}
@@ -129,7 +136,7 @@ def window_counts(team: dict, window: str, slice_name: str = "all") -> dict:
         return {"n_games": 0, "n_series": 0}
     window_block(team, window, slice_name)  # same checks: unknown window or missing window raises SnapshotError
     windows = team["windows"] if slice_name == "all" else team["slices"][slice_name]
-    block = windows[window]
+    block = windows[window] if window in windows else windows["all"]
     counts = block.get("counts")
     if counts is None:
         return {"n_games": int((block.get("draft") or {}).get("n_games") or 0), "n_series": None}
