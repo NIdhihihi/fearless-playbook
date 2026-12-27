@@ -67,8 +67,12 @@ def collapse_figure(points: list[dict], title: str) -> go.Figure:
          "ticksuffix": "%"})
 
 
-def bar_figure(rows: list[dict], title: str, limit: int = CHART_ROWS) -> go.Figure:
-    """Horizontal bars of the top `limit` rows, largest first. Thin rows are grey and hatched."""
+def bar_figure(rows: list[dict], title: str, limit: int = CHART_ROWS,
+               baseline_rate: float | None = None, baseline_label: str = "League") -> go.Figure:
+    """Horizontal bars of the top `limit` rows, largest first. Thin rows are grey and hatched.
+
+    When `baseline_rate` (0..1) is provided, draws a dashed vertical reference line.
+    """
     shown = rows[:limit]
     figure = go.Figure(go.Bar(
         x=[row["rate"] * 100 for row in shown], y=[row["champion"] for row in shown], orientation="h",
@@ -76,6 +80,17 @@ def bar_figure(rows: list[dict], title: str, limit: int = CHART_ROWS) -> go.Figu
                 "pattern": {"shape": ["/" if row["thin"] else "" for row in shown]}},
         text=[f"{row['rate_text']} ({row['count_text']})" for row in shown], textposition="outside",
         cliponaxis=False, hoverinfo="skip"))
+    if baseline_rate is not None:
+        pct = baseline_rate * 100
+        figure.add_vline(
+            x=pct,
+            line_dash="dash",
+            line_color=GREY,
+            line_width=2,
+            annotation_text=f"{baseline_label}: {pct:.0f}%",
+            annotation_position="top",
+            annotation_font={"color": GREY, "size": FONT_SIZE},
+        )
     return apply_style(
         figure, chart_title(title, rows), max(160, 60 + 34 * len(shown)), {"l": 10, "r": 90, "t": 50, "b": 40},
         {"title": "Share of games (%)", "range": [0, 100], "ticksuffix": "%"},

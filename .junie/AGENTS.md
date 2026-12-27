@@ -27,9 +27,10 @@ Hackathon entry; solo build. Read `RULES.md`, `ARCHITECTURE.md` and `PRD.md` bef
   `roles.py` (role inference), `windows.py` (a team's last N games), `checks.py` (data checks),
   `constants.py` (shared thresholds), `stats.py` (Wilson, Newcombe, bootstrap intervals and the label),
   `metrics/draft.py` (draft metrics, with an aggregate-only CLI), `metrics/fearless.py`, `metrics/macro.py`,
+  `metrics/series_board.py` (D1 Fearless series board), `metrics/win_estimate.py` and `metrics/anti_strat.py` (D4),
   `metrics/bridge.py` (denial, Game 1, side and champion comparisons, with an aggregate-only CLI),
   `snapshot.py` (writes the committed `snapshot/` JSON folder, with a privacy check).
-- `app/` (Streamlit, reads only `snapshot/`): `Home.py` and `pages/` (the Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge and Game plan pages are built), `components.py` (cards, badge, sidebar, draft and player tables, macro cards, bridge sections, plan page, cached loads), `display.py`, `plan_text.py` (game plan wording), `charts.py` and `snapshot_loader.py` (pure, no Streamlit), `style.css` (with the print rules). Theme in `.streamlit/config.toml`. Install with `pip install -e ".[dev,app]"`, run with `streamlit run app/Home.py`.
+- `app/` (Streamlit, reads only `snapshot/`): `Home.py` and `pages/` (the Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge, Game plan, Fearless series board, and Win estimate & anti-strat pages are built), `components.py` (cards, badge, sidebar with self-scout toggle, draft and player tables, macro cards, bridge sections, plan page, cached loads), `display.py`, `plan_text.py` (game plan wording), `charts.py` and `snapshot_loader.py` (pure, no Streamlit), `style.css` (with the print rules). Theme in `.streamlit/config.toml`. Install with `pip install -e ".[dev,app]"`, run with `streamlit run app/Home.py`.
 - `tests/`: pytest; use the invented feed in `tests/synth.py`.
 - `scripts/`: data-safety scripts. `cache/` and the data clone are local only.
 

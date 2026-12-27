@@ -17,4 +17,5 @@ left.metric("Teams in the snapshot", counts.get("teams", len(data.get("teams", [
 right.metric("Games in the snapshot", counts.get("games", "n/a"))
 last.metric("Snapshot built", data.get("built_on", "unknown"))
 st.markdown("**Pages:** Opponent overview, Draft tendencies, Fearless pool collapse, "
-            "Macro fingerprint, The bridge, Game plan (use the page list in the sidebar).")
+            "Macro fingerprint, The bridge, Game plan, Fearless series board, "
+            "Win estimate & anti-strat (use the page list in the sidebar).")

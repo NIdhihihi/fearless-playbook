@@ -16,6 +16,17 @@ from fearless_playbook.windows import WINDOWS
 from display import games_text
 
 BLOCKS = ("draft", "fearless", "macro", "bridge")
+OUR_TEAM_NAME = "Cloud9 Kia"
+
+
+def find_team_id(manifest: dict, name: str = OUR_TEAM_NAME) -> str | None:
+    """Find a team_id by exact case-insensitive team_name match; None if absent."""
+    target = name.strip().casefold()
+    for team in manifest.get("teams", []):
+        team_name = (team.get("team_name") or "").strip().casefold()
+        if team_name == target:
+            return team.get("team_id")
+    return None
 
 
 class SnapshotError(Exception):
@@ -75,10 +86,11 @@ def filter_options(manifest: dict, kind: str) -> list[dict]:
 
 
 def league_slice(league_data: dict, slice_name: str = "all") -> dict:
-    """The {'macro', 'bridge'} dict for 'all' or a specific league/patch slice."""
+    """The {'macro', 'bridge', 'draft'} dict for 'all' or a specific league/patch slice."""
     if slice_name == "all":
-        return {"macro": league_data.get("macro"), "bridge": league_data.get("bridge")}
-    return league_data.get("slices", {}).get(slice_name, {"macro": None, "bridge": None})
+        return {"macro": league_data.get("macro"), "bridge": league_data.get("bridge"),
+                "draft": league_data.get("draft")}
+    return league_data.get("slices", {}).get(slice_name, {"macro": None, "bridge": None, "draft": None})
 
 
 def _manifest_teams(manifest: dict, slice_name: str) -> list[dict]:

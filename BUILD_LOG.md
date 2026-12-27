@@ -70,3 +70,11 @@
 - Verification: 500 tests passed and git data-safety check reported OK; run snapshot builder locally before E2 (deploy).
 - E2 done: added app-only requirements.txt, src/ sys.path guards, and slimmed league/patch slices to the all window without exploratory champion cards (snapshot 37.2 MB -> 11.50 MB, build 46m -> 11m45s; 500 tests passed).
 - Deployed NIdhihihi/fearless-playbook (main, app/Home.py, Python 3.12) to Streamlit Community Cloud at https://fearless-playbook-agccigvjrktmregwdi3eux.streamlit.app/; verified Home, Opponent overview, Draft tendencies and LEC filter (44 teams, 1697 games, 0 errors).
+- D1 done: added pure metrics/series_board.py and app/pages/7_Fearless_series_board.py with Games 1-4 pick selectors, locked/remaining usual picks, and suggested bans ranked by pick rate (511 tests passed, check_no_data.sh OK).
+- Docs updated: marked D1 done in BACKLOG.md, ticked implemented macro item in TASKS.md, and refreshed status in ARCHITECTURE.md, README.md and .junie/AGENTS.md.
+- E4 done: check_no_data.sh (including git history) reported OK; tracked-file scans found 0 forbidden extensions, IDs, personal paths or secrets (including .idea/ and .junie/).
+- Snapshot audit passed: check_snapshot validated 46 files (11.50 MB) and tests/test_snapshot.py passed (35 passed); marked E4 done in BACKLOG.md.
+- D2 and D3 done: added Cloud9 Kia self-scout sidebar toggle ("Our team" header tag) and optional dashed league baseline lines in bar_figure() wired to league.json draft block when present.
+- D4 partial: added pure metrics/win_estimate.py (explicit heuristic log-odds model), metrics/anti_strat.py, and app/pages/8_Win_estimate_and_anti_strat.py; jungle heatmap omitted because snapshot excludes coordinates/timestamps (524 tests passed, check_no_data.sh OK).
+- F1, F2 and F3 done: finalized README.md and wrote METHODOLOGY.md and AI_WORKFLOW.md covering pipeline, statistics, role validation, JetBrains tooling, before/after corrections and limitations.
+- Marked F1-F3 done in BACKLOG.md and TASKS.md; check_no_data.sh reported OK.

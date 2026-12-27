@@ -104,3 +104,12 @@ def test_palette_matches_the_stylesheet_and_the_theme_config():
         assert colour.upper() in css
     for colour in (ACCENT, TEXT, BACKGROUND):
         assert colour.upper() in config
+
+
+def test_bar_figure_draws_baseline_vline_when_provided():
+    fig = bar_figure(_rows(20)[:3], "Bans", baseline_rate=0.25)
+    assert len(fig.layout.shapes) == 1
+    assert fig.layout.shapes[0].x0 == 25.0
+    assert fig.layout.shapes[0].line.dash == "dash"
+    assert fig.layout.shapes[0].line.color == GREY
+    assert any("League: 25%" in a.text for a in fig.layout.annotations)

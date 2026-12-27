@@ -17,6 +17,7 @@ from fearless_playbook.windows import WINDOWS
 CSS_PATH = Path(__file__).with_name("style.css")
 TEAM_KEY, WINDOW_KEY = "selected_team", "selected_window"
 LEAGUE_KEY, PATCH_KEY = "selected_league", "selected_patch"
+SELF_SCOUT_KEY = "self_scout"
 WINDOW_LABELS = {"all": "All games", "last_20": "Last 20 games", "last_10": "Last 10 games"}
 
 
@@ -26,6 +27,7 @@ class Selection:
     window: str  # 'all' | 'last_20' | 'last_10'
     league: str = "all"
     patch: str = "all"
+    is_self_scout: bool = False
 
     @property
     def slice_key(self) -> str:
@@ -165,7 +167,8 @@ def _table(headers: list[str], body: list[tuple[bool, list[str]]]) -> str:
     return f'<table class="fp-table"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>'
 
 
-def draft_table(rows: list[dict], title: str, help_text: str | None = None) -> None:
+def draft_table(rows: list[dict], title: str, help_text: str | None = None,
+                baseline_rate: float | None = None) -> None:
     """A bar chart and a table of draft rows (champion, count, share, games). Thin rows are grey.
 
     `rows` come from display.draft_rows. An empty table says so instead of drawing nothing.
@@ -176,7 +179,7 @@ def draft_table(rows: list[dict], title: str, help_text: str | None = None) -> N
     if not rows:
         empty_state(f"No {title.lower()} in this window. Pick another window in the sidebar.")
         return
-    st.plotly_chart(charts.bar_figure(rows, title), use_container_width=True,
+    st.plotly_chart(charts.bar_figure(rows, title, baseline_rate=baseline_rate), use_container_width=True,
                     config={"displayModeBar": False})
     body = [(row["thin"], [row["champion"], row["count_text"], row["rate_text"], row["n_text"]]) for row in rows]
     _html(_table(["Champion", "Count", "Share of games", "Sample"], body))
@@ -390,12 +393,18 @@ def _on_patch_change() -> None:
         st.session_state[LEAGUE_KEY] = "all"
 
 
+def _on_self_scout_change() -> None:
+    if st.session_state.get(SELF_SCOUT_KEY, False):
+        st.session_state[LEAGUE_KEY] = "all"
+        st.session_state[PATCH_KEY] = "all"
+
+
 def render_sidebar() -> Selection | None:
     """Team, league, patch and window selectors with fixed keys, so the choice follows the user across pages.
 
     Returns None when the snapshot is missing or has no teams (see snapshot_problem).
     """
-    for key in (TEAM_KEY, WINDOW_KEY, LEAGUE_KEY, PATCH_KEY):  # Streamlit drops widget state a page didn't render
+    for key in (TEAM_KEY, WINDOW_KEY, LEAGUE_KEY, PATCH_KEY, SELF_SCOUT_KEY):  # preserve state across pages
         if key in st.session_state:
             st.session_state[key] = st.session_state[key]
     st.sidebar.markdown("### Opponent")
@@ -403,6 +412,14 @@ def render_sidebar() -> Selection | None:
         st.sidebar.caption("No snapshot loaded.")
         return None
     data = manifest()
+    our_team_id = loader.find_team_id(data)
+    self_scout = False
+    if our_team_id is not None:
+        self_scout = st.sidebar.toggle(
+            f"Self-scout: {loader.OUR_TEAM_NAME} (our team)",
+            key=SELF_SCOUT_KEY,
+            on_change=_on_self_scout_change,
+        )
     league_opts = loader.filter_options(data, "leagues")
     league_labels = {opt["value"]: opt["label"] for opt in league_opts}
     patch_opts = loader.filter_options(data, "patches")
@@ -418,6 +435,8 @@ def render_sidebar() -> Selection | None:
     slice_key = loader.make_slice_key(selected_league, selected_patch)
     options = loader.team_options(data, slice_key)
     labels = {option["team_id"]: option["label"] for option in options}
+    if self_scout and our_team_id in labels:
+        st.session_state[TEAM_KEY] = our_team_id
     if not labels:
         st.sidebar.caption("No teams in this filter.")
         st.sidebar.selectbox("League", list(league_labels), format_func=league_labels.get,
@@ -428,7 +447,8 @@ def render_sidebar() -> Selection | None:
     if st.session_state.get(TEAM_KEY) not in labels:
         st.session_state[TEAM_KEY] = loader.default_team_id(data, slice_key)
     st.session_state.setdefault(WINDOW_KEY, "all")
-    team_id = st.sidebar.selectbox("Team (type to search)", list(labels), format_func=labels.get, key=TEAM_KEY)
+    team_id = st.sidebar.selectbox("Team (type to search)", list(labels), format_func=labels.get,
+                                   key=TEAM_KEY, disabled=self_scout and our_team_id in labels)
     selected_league = st.sidebar.selectbox("League", list(league_labels), format_func=league_labels.get,
                                            key=LEAGUE_KEY, on_change=_on_league_change)
     selected_patch = st.sidebar.selectbox("Patch", list(patch_labels), format_func=patch_labels.get,
@@ -442,7 +462,8 @@ def render_sidebar() -> Selection | None:
         window = "all"
         st.sidebar.caption("Showing all games in this filter.")
     st.sidebar.caption(f"Data snapshot built {data.get('built_on', 'unknown')}.")
-    return Selection(team_id, window, selected_league, selected_patch)
+    return Selection(team_id, window, selected_league, selected_patch,
+                     is_self_scout=bool(self_scout and team_id == our_team_id))
 
 
 def start_page(title: str, subtitle: str | None = None) -> Selection:
@@ -460,6 +481,7 @@ def start_page(title: str, subtitle: str | None = None) -> Selection:
     labels = {option["team_id"]: option["label"] for option in loader.team_options(manifest(), selection.slice_key)}
     scope = (f"League: {selection.league}" if selection.league != "all"
              else (f"Patch: {selection.patch}" if selection.patch != "all" else None))
-    st.caption(" | ".join(part for part in (subtitle, labels[selection.team_id],
+    tag = "Our team" if selection.is_self_scout else None
+    st.caption(" | ".join(part for part in (subtitle, tag, labels[selection.team_id],
                                             WINDOW_LABELS[selection.window], scope) if part))
     return selection

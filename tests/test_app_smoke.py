@@ -151,6 +151,8 @@ FEARLESS = "3_Fearless_pool_collapse.py"
 MACRO = "4_Macro_fingerprint.py"
 BRIDGE = "5_The_bridge.py"
 GAME_PLAN = "6_Game_plan.py"
+SERIES_BOARD = "7_Fearless_series_board.py"
+WIN_ESTIMATE = "8_Win_estimate_and_anti_strat.py"
 
 
 def page_text(at: AppTest) -> str:
@@ -682,3 +684,62 @@ def test_league_and_patch_filters_update_sidebar_and_mutual_reset(tmp_path, monk
     assert at.sidebar.selectbox[1].value == "all"
     assert at.sidebar.selectbox[0].value == "t2"
     assert "Patch: 15.1" in page_text(at)
+
+
+def test_series_board_locks_picks_and_ranks_remaining_usual_picks(snapshot):
+    at = run(f"pages/{SERIES_BOARD}")
+    assert not at.exception
+    assert [title.value for title in at.title] == ["What's left in this series?"]
+    text = page_text(at)
+    assert "No champions locked yet" in text and "Usual00" in text and "Suggested bans" in text
+    at.multiselect(key="series_board_g1").select("Usual00").select("Usual01").run()
+    assert not at.exception
+    text = page_text(at)
+    assert "Locked set:</strong> Usual00, Usual01" in text or "Usual00, Usual01" in text
+    assert "2 / 10" in text and "8 / 10" in text
+    assert "Usual picks already locked: Usual00, Usual01" in text
+
+
+def test_series_board_thin_team_is_grey(snapshot):
+    at = run(f"pages/{SERIES_BOARD}")
+    at.sidebar.selectbox[0].select("t1").run()
+    text = page_text(at)
+    assert not at.exception and "Alpha" in text
+    assert "fp-row-thin" in text and "Under 8 games" in text
+
+
+def test_self_scout_toggle_locks_cloud9_and_labels_our_team(tmp_path, monkeypatch):
+    (tmp_path / "teams").mkdir()
+    teams = [
+        {"team_id": "t1", "team_name": "Alpha", "n_games": 20},
+        {"team_id": "c9", "team_name": "Cloud9 Kia", "n_games": 10},
+    ]
+    manifest = {"built_on": "2026-01-01", "windows": ["all", "last_20", "last_10"],
+                "counts": {"teams": 2, "games": 30}, "teams": teams}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (tmp_path / "league.json").write_text(json.dumps({"macro": _macro(30), "bridge": {}}), encoding="utf-8")
+    for tid, name, n in (("t1", "Alpha", 20), ("c9", "Cloud9 Kia", 10)):
+        win = {"counts": {"n_games": n, "n_series": 4}, "draft": _draft(n), "fearless": _fearless(n),
+               "macro": _macro(n), "bridge": {}}
+        (tmp_path / "teams" / f"{tid}.json").write_text(json.dumps({
+            "team_id": tid, "team_name": name, "windows": {"all": win, "last_20": win, "last_10": win}}),
+            encoding="utf-8")
+    monkeypatch.setenv("FP_SNAPSHOT", str(tmp_path))
+    at = run(f"pages/{OVERVIEW}")
+    assert not at.exception
+    assert at.sidebar.selectbox[0].value == "t1"
+    at.sidebar.toggle(key="self_scout").set_value(True).run()
+    assert not at.exception
+    assert at.sidebar.selectbox[0].value == "c9"
+    assert "Our team" in page_text(at)
+
+
+def test_win_estimate_page_shows_estimate_contributions_and_anti_strat(snapshot):
+    at = run(f"pages/{WIN_ESTIMATE}")
+    assert not at.exception
+    assert [title.value for title in at.title] == ["What drives wins and bans?"]
+    text = page_text(at)
+    assert "Estimated win rate" in text and "Log-odds shift" in text
+    assert "Anti-strat ban ranking" in text and "Usual00" in text
+    assert "Approximate jungle route heatmap" in text
+    assert "Association, not cause" in text

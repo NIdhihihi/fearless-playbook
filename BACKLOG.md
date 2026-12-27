@@ -143,16 +143,16 @@ Reads only `snapshot/`. No access to the cache.
 
 ## Part D: optional features
 
-### D1. [Should] Fearless series board
+### D1. [Should] Fearless series board (done)
 - Page where the user selects the champions picked in each game of a hypothetical series; shows the locked set, which of the opponent's usual picks remain, and a ranked list of suggested bans (their unlocked usual picks by pick rate).
 - Pure function in `metrics/series_board.py`, tested with invented data.
 
-### D2. [Should] Self-scouting preset
+### D2. [Should] Self-scouting preset (done)
 - A link or toggle that opens every page for Cloud9 Kia with the label "our team".
 
-### D3. [Should] League baseline lines on the draft charts.
+### D3. [Should] League baseline lines on the draft charts (done: chart support wired; awaits `league.json` `draft` block).
 
-### D4. [Could, in this order] Explainable win estimate (logistic model with shown feature contributions); anti-strat ban ranking; approximate jungle route heatmap.
+### D4. [Could, in this order] Explainable win estimate (logistic model with shown feature contributions); anti-strat ban ranking; approximate jungle route heatmap. (partial: win estimate and anti-strat ranking done; jungle route heatmap omitted because the snapshot excludes map coordinates and timestamps per `RULES.md`.)
 
 ---
 
@@ -170,20 +170,20 @@ Reads only `snapshot/`. No access to the cache.
 ### E3. Outside tester
 - One person uses the demo with no help for 10 minutes; record where they hesitate; fix the top three problems.
 
-### E4. Data-safety audit
+### E4. Data-safety audit (done)
 - Run `scripts/check_no_data.sh` including history; search the repo for ids, paths and keys; confirm the snapshot test passes.
 
 ---
 
 ## Part F: submission
 
-### F1. README final
+### F1. README final (done)
 - Pitch, screenshots, live demo link, install and run steps, the data setup, a short methodology summary, the JetBrains tools used, limitations, license and the Riot disclaimer.
 
-### F2. `METHODOLOGY.md`
+### F2. `METHODOLOGY.md` (done)
 - Pipeline, metric definitions, the bridge method and its statistics, the role inference and its validation numbers, data cleaning decisions, and an honest limitations section (small samples, associations not causes, confounders).
 
-### F3. `AI_WORKFLOW.md` (bonus case study) and tooling explanation
+### F3. `AI_WORKFLOW.md` (bonus case study) and tooling explanation (done)
 - From the build log: what Junie did well, where it failed and how you corrected it, concrete before and after examples; which JetBrains tool did what.
 - Commit `.idea` and `.junie` after checking for secrets and personal paths.
 

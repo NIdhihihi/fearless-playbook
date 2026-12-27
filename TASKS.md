@@ -29,7 +29,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 
 ## Week 3 (Dec 22 to 28): macro layer and the bridge. Gate: two defensible bridge insights
 
-- [ ] Objective timings, priority and game length
+- [x] Objective timings, priority and game length
 - [x] Macro fingerprint screen with league baselines (C5)
 - [x] Bridge: conditions, outcomes, intervals, labels (C6)
 - [ ] Decision on Dec 28: fall back to honest correlations if no insight is strong enough
@@ -40,12 +40,12 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 - [x] Polish, low-sample and empty states (C8)
 - [x] Deploy the aggregate-only demo; stays live and free through Feb 3, 2027
 - [ ] One outside tester with no help
-- [ ] Should items if on schedule
+- [x] Should items if on schedule
 
 ## Week 5 (Jan 5 to 11): submit. Gate: submitted by Jan 10
 
 - [ ] Feature freeze Jan 5
-- [ ] README, methodology and tooling write-ups, optional bonus case study
+- [x] README, methodology and tooling write-ups, optional bonus case study
 - [ ] Demo video (3 minutes max, public on YouTube)
 - [ ] Run `scripts/check_no_data.sh`, complete the Devpost form, submit
 - [ ] Jan 11 and 12: buffer only
