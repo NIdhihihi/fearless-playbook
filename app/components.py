@@ -16,6 +16,7 @@ from fearless_playbook.windows import WINDOWS
 
 CSS_PATH = Path(__file__).with_name("style.css")
 TEAM_KEY, WINDOW_KEY = "selected_team", "selected_window"
+LEAGUE_KEY, PATCH_KEY = "selected_league", "selected_patch"
 WINDOW_LABELS = {"all": "All games", "last_20": "Last 20 games", "last_10": "Last 10 games"}
 
 
@@ -23,6 +24,12 @@ WINDOW_LABELS = {"all": "All games", "last_20": "Last 20 games", "last_10": "Las
 class Selection:
     team_id: str
     window: str  # 'all' | 'last_20' | 'last_10'
+    league: str = "all"
+    patch: str = "all"
+
+    @property
+    def slice_key(self) -> str:
+        return loader.make_slice_key(self.league, self.patch)
 
 
 # Snapshot access. The folder is an argument so the cache is per folder; each file loads once per session.
@@ -45,8 +52,8 @@ def manifest() -> dict:
     return _manifest(str(snapshot_dir()))
 
 
-def league() -> dict:
-    return _league(str(snapshot_dir()))
+def league(slice_name: str = "all") -> dict:
+    return loader.league_slice(_league(str(snapshot_dir())), slice_name)
 
 
 def team(team_id: str) -> dict:
@@ -373,12 +380,22 @@ def exploratory_section(champions: list[dict] | None) -> None:
                         "Pick a longer window in the sidebar.")
 
 
+def _on_league_change() -> None:
+    if st.session_state.get(LEAGUE_KEY, "all") != "all":
+        st.session_state[PATCH_KEY] = "all"
+
+
+def _on_patch_change() -> None:
+    if st.session_state.get(PATCH_KEY, "all") != "all":
+        st.session_state[LEAGUE_KEY] = "all"
+
+
 def render_sidebar() -> Selection | None:
-    """Team and window selectors with fixed keys, so the choice follows the user across pages.
+    """Team, league, patch and window selectors with fixed keys, so the choice follows the user across pages.
 
     Returns None when the snapshot is missing or has no teams (see snapshot_problem).
     """
-    for key in (TEAM_KEY, WINDOW_KEY):  # Streamlit drops widget state that a page did not render
+    for key in (TEAM_KEY, WINDOW_KEY, LEAGUE_KEY, PATCH_KEY):  # Streamlit drops widget state a page didn't render
         if key in st.session_state:
             st.session_state[key] = st.session_state[key]
     st.sidebar.markdown("### Opponent")
@@ -386,15 +403,41 @@ def render_sidebar() -> Selection | None:
         st.sidebar.caption("No snapshot loaded.")
         return None
     data = manifest()
-    options = loader.team_options(data)
+    league_opts = loader.filter_options(data, "leagues")
+    league_labels = {opt["value"]: opt["label"] for opt in league_opts}
+    patch_opts = loader.filter_options(data, "patches")
+    patch_labels = {opt["value"]: opt["label"] for opt in patch_opts}
+    selected_league = st.session_state.get(LEAGUE_KEY, "all")
+    if selected_league not in league_labels:
+        selected_league = "all"
+    st.session_state[LEAGUE_KEY] = selected_league
+    selected_patch = st.session_state.get(PATCH_KEY, "all")
+    if selected_patch not in patch_labels:
+        selected_patch = "all"
+    st.session_state[PATCH_KEY] = selected_patch
+    slice_key = loader.make_slice_key(selected_league, selected_patch)
+    options = loader.team_options(data, slice_key)
     labels = {option["team_id"]: option["label"] for option in options}
+    if not labels:
+        st.sidebar.caption("No teams in this filter.")
+        st.sidebar.selectbox("League", list(league_labels), format_func=league_labels.get,
+                             key=LEAGUE_KEY, on_change=_on_league_change)
+        st.sidebar.selectbox("Patch", list(patch_labels), format_func=patch_labels.get,
+                             key=PATCH_KEY, on_change=_on_patch_change)
+        return None
     if st.session_state.get(TEAM_KEY) not in labels:
-        st.session_state[TEAM_KEY] = loader.default_team_id(data)
+        st.session_state[TEAM_KEY] = loader.default_team_id(data, slice_key)
     st.session_state.setdefault(WINDOW_KEY, "all")
     team_id = st.sidebar.selectbox("Team (type to search)", list(labels), format_func=labels.get, key=TEAM_KEY)
+    selected_league = st.sidebar.selectbox("League", list(league_labels), format_func=league_labels.get,
+                                           key=LEAGUE_KEY, on_change=_on_league_change)
+    selected_patch = st.sidebar.selectbox("Patch", list(patch_labels), format_func=patch_labels.get,
+                                          key=PATCH_KEY, on_change=_on_patch_change)
+    if len(league_opts) > 1 or len(patch_opts) > 1:
+        st.sidebar.caption("League and patch filters apply one at a time.")
     window = st.sidebar.radio("Window", list(WINDOWS), format_func=WINDOW_LABELS.get, key=WINDOW_KEY)
     st.sidebar.caption(f"Data snapshot built {data.get('built_on', 'unknown')}.")
-    return Selection(team_id, window)
+    return Selection(team_id, window, selected_league, selected_patch)
 
 
 def start_page(title: str, subtitle: str | None = None) -> Selection:
@@ -407,9 +450,11 @@ def start_page(title: str, subtitle: str | None = None) -> Selection:
     selection = render_sidebar()
     st.title(title)
     if selection is None:
-        empty_state(snapshot_problem() or "Pick a team in the sidebar.")
+        empty_state(snapshot_problem() or "No teams match the current filter. Reset league or patch to All.")
         st.stop()
-    labels = {option["team_id"]: option["label"] for option in loader.team_options(manifest())}
+    labels = {option["team_id"]: option["label"] for option in loader.team_options(manifest(), selection.slice_key)}
+    scope = (f"League: {selection.league}" if selection.league != "all"
+             else (f"Patch: {selection.patch}" if selection.patch != "all" else None))
     st.caption(" | ".join(part for part in (subtitle, labels[selection.team_id],
-                                            WINDOW_LABELS[selection.window]) if part))
+                                            WINDOW_LABELS[selection.window], scope) if part))
     return selection

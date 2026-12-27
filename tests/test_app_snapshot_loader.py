@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from snapshot_loader import (SnapshotError, default_team_id, load_league, load_manifest, load_team,
-                             team_options, window_block, window_counts)
+from snapshot_loader import (SnapshotError, default_team_id, filter_options, league_slice, load_league,
+                             load_manifest, load_team, make_slice_key, team_options, window_block, window_counts)
 
 BLOCKS = {"draft": {"n_games": 3}, "fearless": {}, "macro": {}, "bridge": {}}
 TEAMS = [{"team_id": "t2", "team_name": "bravo", "n_games": 30},
@@ -100,3 +100,26 @@ def test_window_counts_rejects_an_unknown_or_missing_window(root):
 def test_window_block_with_empty_window_gives_none_blocks():
     team = {"team_id": "t1", "windows": {"all": {}}}
     assert window_block(team, "all") == {"draft": None, "fearless": None, "macro": None, "bridge": None}
+
+
+def test_filter_helpers_and_slice_lookup():
+    assert make_slice_key() == "all"
+    assert make_slice_key(league="LCK") == "league:LCK"
+    assert make_slice_key(patch="15.1") == "patch:15.1"
+    manifest = {"counts": {"games": 20},
+                "leagues": [{"name": "LCK", "n_games": 12}],
+                "patches": [{"name": "15.1", "n_games": 5}],
+                "teams": TEAMS,
+                "slice_teams": {"league:LCK": [{"team_id": "t1", "team_name": "Alpha", "n_games": 12}]}}
+    assert [o["label"] for o in filter_options(manifest, "leagues")] == ["All leagues", "LCK (12 games)"]
+    assert [o["label"] for o in filter_options(manifest, "patches")] == ["All patches", "15.1 (5 games)"]
+    assert [o["team_id"] for o in team_options(manifest, "league:LCK")] == ["t1"]
+    assert default_team_id(manifest, "league:LCK") == "t1"
+    league_data = {"macro": {"a": 1}, "bridge": {}, "slices": {"league:LCK": {"macro": {"a": 2}, "bridge": {}}}}
+    assert league_slice(league_data, "all")["macro"] == {"a": 1}
+    assert league_slice(league_data, "league:LCK")["macro"] == {"a": 2}
+    team = {"team_id": "t1", "windows": {"all": BLOCKS},
+            "slices": {"league:LCK": {"all": {"counts": {"n_games": 12, "n_series": 5}, **BLOCKS}}}}
+    assert window_counts(team, "all", "league:LCK") == {"n_games": 12, "n_series": 5}
+    assert window_counts(team, "all", "patch:15.1") == {"n_games": 0, "n_series": 0}
+    assert window_block(team, "all", "patch:15.1") == {"draft": None, "fearless": None, "macro": None, "bridge": None}

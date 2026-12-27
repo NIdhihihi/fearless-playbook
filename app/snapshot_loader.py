@@ -48,10 +48,44 @@ def load_team(root: Path | str | None, team_id: str) -> dict:
     return _read(path)
 
 
-def team_options(manifest: dict) -> list[dict]:
+def make_slice_key(league: str = "all", patch: str = "all") -> str:
+    """Slice key used in snapshot JSON ('all', 'league:<name>', or 'patch:<name>')."""
+    if league and league != "all":
+        return f"league:{league}"
+    if patch and patch != "all":
+        return f"patch:{patch}"
+    return "all"
+
+
+def filter_options(manifest: dict, kind: str) -> list[dict]:
+    """[{'value', 'label', 'n_games'}] for 'leagues' or 'patches', starting with 'all'."""
+    all_label = "All leagues" if kind == "leagues" else "All patches"
+    total_games = int(manifest.get("counts", {}).get("games") or 0)
+    options = [{"value": "all", "label": all_label, "n_games": total_games}]
+    for entry in manifest.get(kind, []):
+        name = str(entry["name"])
+        n_games = int(entry.get("n_games") or 0)
+        options.append({"value": name, "label": f"{name} ({games_text(n_games)})", "n_games": n_games})
+    return options
+
+
+def league_slice(league_data: dict, slice_name: str = "all") -> dict:
+    """The {'macro', 'bridge'} dict for 'all' or a specific league/patch slice."""
+    if slice_name == "all":
+        return {"macro": league_data.get("macro"), "bridge": league_data.get("bridge")}
+    return league_data.get("slices", {}).get(slice_name, {"macro": None, "bridge": None})
+
+
+def _manifest_teams(manifest: dict, slice_name: str) -> list[dict]:
+    if slice_name == "all":
+        return manifest.get("teams", [])
+    return manifest.get("slice_teams", {}).get(slice_name, [])
+
+
+def team_options(manifest: dict, slice_name: str = "all") -> list[dict]:
     """[{team_id, label, n_games, thin}] sorted by name; a null name falls back to the team id."""
     options = []
-    for team in manifest.get("teams", []):
+    for team in _manifest_teams(manifest, slice_name):
         name = team.get("team_name") or team["team_id"]
         n_games = int(team.get("n_games") or 0)
         thin = n_games < MIN_N
@@ -62,29 +96,40 @@ def team_options(manifest: dict) -> list[dict]:
     return [{key: value for key, value in option.items() if key != "name"} for option in options]
 
 
-def default_team_id(manifest: dict) -> str | None:
+def default_team_id(manifest: dict, slice_name: str = "all") -> str | None:
     """The team with the most games (ties: the first by id); None when the manifest has no teams."""
-    teams = manifest.get("teams", [])
+    teams = _manifest_teams(manifest, slice_name)
     if not teams:
         return None
     return max(sorted(teams, key=lambda team: team["team_id"]), key=lambda team: team.get("n_games") or 0)["team_id"]
 
 
-def window_block(team: dict, window: str) -> dict:
+def window_block(team: dict, window: str, slice_name: str = "all") -> dict:
     """The team's draft, fearless, macro and bridge blocks for one window ('all', 'last_20', 'last_10')."""
     if window not in WINDOWS:
         raise SnapshotError(f"Unknown window: {window!r}")
-    block = team.get("windows", {}).get(window)
+    if slice_name == "all":
+        windows = team.get("windows", {})
+    else:
+        slices = team.get("slices", {})
+        if slice_name not in slices:
+            return {key: None for key in BLOCKS}
+        windows = slices[slice_name]
+    block = windows.get(window)
     if block is None:
         raise SnapshotError(f"Team {team.get('team_id')!r} has no {window!r} window")
     return {key: block.get(key) for key in BLOCKS}
 
 
-def window_counts(team: dict, window: str) -> dict:
+def window_counts(team: dict, window: str, slice_name: str = "all") -> dict:
     """{'n_games', 'n_series'} for one window. A snapshot built before `counts` gives the draft game
     count and n_series None, so the page can still show games and ask for a rebuild."""
-    window_block(team, window)  # same checks: unknown window or missing window raises SnapshotError
-    block = team["windows"][window]
+    if slice_name != "all" and slice_name not in team.get("slices", {}):
+        window_block(team, window, slice_name)
+        return {"n_games": 0, "n_series": 0}
+    window_block(team, window, slice_name)  # same checks: unknown window or missing window raises SnapshotError
+    windows = team["windows"] if slice_name == "all" else team["slices"][slice_name]
+    block = windows[window]
     counts = block.get("counts")
     if counts is None:
         return {"n_games": int((block.get("draft") or {}).get("n_games") or 0), "n_series": None}

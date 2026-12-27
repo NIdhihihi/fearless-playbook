@@ -59,10 +59,9 @@ def test_overview_header_without_a_team_name_does_not_crash():
     assert "team Unknown team," in filter_note(None, "All games")
 
 
-def test_filter_note_names_team_window_and_the_missing_league_and_patch_filters():
+def test_filter_note_names_team_window_and_default_scope():
     assert filter_note("Cloud9 Kia", "Last 20 games") == (
-        "Filters: team Cloud9 Kia, last 20 games. "
-        "All leagues and patches are included (there is no league or patch filter yet).")
+        "Filters: team Cloud9 Kia, last 20 games. All leagues and patches.")
     assert filter_note("T1", "All games").startswith("Filters: team T1, all games.")
 
 
@@ -291,6 +290,14 @@ def test_phase_help_names_the_ban_round():
 @pytest.mark.parametrize("role, text", [("top", "Top"), ("jungle", "Jungle"), (None, NO_ROLE), ("", NO_ROLE)])
 def test_role_text(role, text):
     assert role_text(role) == text
+
+
+def test_filter_and_baseline_notes_reflect_league_and_patch():
+    assert "All leagues and patches" in filter_note("C9", "All games")
+    assert "League: LCK (all patches)" in filter_note("C9", "All games", league="LCK")
+    assert "Patch: 15.1 (all leagues)" in filter_note("C9", "All games", patch="15.1")
+    assert "all teams in LCK" in baseline_note(league="LCK")
+    assert "all teams on patch 15.1" in baseline_note(patch="15.1")
 
 
 def test_player_rows_show_name_role_games_and_top_champions():

@@ -10,8 +10,8 @@ data = team(selection.team_id)
 name = data.get("team_name") or selection.team_id
 label = WINDOW_LABELS[selection.window]
 try:
-    block = loader.window_block(data, selection.window)["bridge"]
-    games = loader.window_counts(data, selection.window)["n_games"]
+    block = loader.window_block(data, selection.window, selection.slice_key)["bridge"]
+    games = loader.window_counts(data, selection.window, selection.slice_key)["n_games"]
 except loader.SnapshotError as error:
     empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
     st.stop()
@@ -24,7 +24,7 @@ if not d.has_bridge(block):
 
 st.caption(f"{name}: {d.games_text(games)} in this window. "
            "How the team's results differ when its usual picks are locked, by game number and by side.")
-st.caption(d.filter_note(name, label))
+st.caption(d.filter_note(name, label, selection.league, selection.patch))
 st.caption(d.direction_note())
 st.caption(d.comparisons_note(block.get("n_comparisons")))
 

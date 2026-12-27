@@ -10,7 +10,7 @@ data = team(selection.team_id)
 name = data.get("team_name") or selection.team_id
 label = WINDOW_LABELS[selection.window]
 try:
-    block = loader.window_block(data, selection.window)["fearless"]
+    block = loader.window_block(data, selection.window, selection.slice_key)["fearless"]
 except loader.SnapshotError as error:
     empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
     st.stop()
@@ -33,7 +33,7 @@ if all(point["hidden"] for point in points):
 st.caption(f"{name}: {d.games_text(block['n_games'])} in this window, {block['usual_picks_n']} usual picks. "
            "In a Fearless series a champion picked by either team is locked for the rest of the series. "
            + d.excluded_text(block))
-st.caption(d.filter_note(name, label))
+st.caption(d.filter_note(name, label, selection.league, selection.patch))
 
 collapse_chart(points)
 usual_picks_table(d.usual_pick_rows(block))

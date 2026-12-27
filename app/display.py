@@ -122,10 +122,15 @@ def overview_header(team_name: str | None, window_label: str, n_games: int, n_se
             "thin": is_thin(n_games)}
 
 
-def filter_note(team_name: str | None, window_label: str) -> str:
-    """Which filters are in force. League and patch filters do not exist yet, and the note says so."""
-    return (f"Filters: team {team_name or 'Unknown team'}, {window_label.lower()}. "
-            "All leagues and patches are included (there is no league or patch filter yet).")
+def filter_note(team_name: str | None, window_label: str,
+                league: str = "all", patch: str = "all") -> str:
+    """Which filters are in force."""
+    scope = "All leagues and patches."
+    if league != "all":
+        scope = f"League: {league} (all patches)."
+    elif patch != "all":
+        scope = f"Patch: {patch} (all leagues)."
+    return f"Filters: team {team_name or 'Unknown team'}, {window_label.lower()}. {scope}"
 
 
 def has_draft_tables(draft: dict | None) -> bool:
@@ -183,7 +188,13 @@ def has_macro(block: dict | None) -> bool:
     return bool(block) and all(key in block for key in MACRO_KEYS)
 
 
-def baseline_note() -> str:
+def baseline_note(league: str = "all", patch: str = "all") -> str:
+    if league != "all":
+        return (f"League baseline: all teams in {league} (all patches). "
+                "It does not change with the window.")
+    if patch != "all":
+        return (f"League baseline: all teams on patch {patch} (all leagues). "
+                "It does not change with the window.")
     return ("League: all teams and all games in the snapshot. It does not change with the window, "
             "so a short window is compared with the full league record.")
 

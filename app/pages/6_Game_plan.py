@@ -10,8 +10,8 @@ data = team(selection.team_id)
 name = data.get("team_name") or selection.team_id
 label = WINDOW_LABELS[selection.window]
 try:
-    block = loader.window_block(data, selection.window)
-    counts = loader.window_counts(data, selection.window)
+    block = loader.window_block(data, selection.window, selection.slice_key)
+    counts = loader.window_counts(data, selection.window, selection.slice_key)
 except loader.SnapshotError as error:
     empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
     st.stop()
@@ -24,10 +24,10 @@ if not (d.has_draft_tables(block.get("draft")) and d.has_macro(block.get("macro"
                 "Rebuild it with: python -m fearless_playbook.snapshot")
     st.stop()
 try:
-    baseline = league().get("macro") or None
+    baseline = league(selection.slice_key).get("macro") or None
 except loader.SnapshotError:
     baseline = None
 
 st.caption("One page for the meeting. Use your browser's print dialog (Ctrl+P) to print it.")
 plan_page(plan_text.build_plan(data.get("team_name"), label, counts, block, baseline,
-                               manifest().get("built_on")))
+                               manifest().get("built_on"), selection.league, selection.patch))

@@ -116,7 +116,8 @@ def footer_text(built_on: str | None) -> str:
 
 
 def build_plan(team_name: str | None, window_label: str, counts: dict, window_block: dict,
-               league: dict | None, built_on: str | None) -> dict:
+               league: dict | None, built_on: str | None,
+               league_filter: str = "all", patch_filter: str = "all") -> dict:
     """The whole page as plain data: header, bans, game flow, bridge items with notes, footer.
 
     `counts` is `{'n_games', 'n_series'}`; `league` is the league macro baseline (or None). A team under
@@ -127,7 +128,7 @@ def build_plan(team_name: str | None, window_label: str, counts: dict, window_bl
     items = [] if head["thin"] else strongest_bridge(bridge)
     return {"title": head["title"], "facts": head["facts"], "thin": head["thin"],
             "thin_note": d.thin_note() if head["thin"] else "",
-            "filters": d.filter_note(team_name, window_label),
+            "filters": d.filter_note(team_name, window_label, league_filter, patch_filter),
             "bans": top_bans(window_block["draft"]),
             "flow": game_flow(window_block["macro"], league),
             "flow_note": "" if league else d.no_baseline_note(),

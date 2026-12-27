@@ -277,3 +277,24 @@ def test_the_cli_removes_its_files_and_exits_when_the_privacy_check_fails(world,
     with pytest.raises(SystemExit, match="forbidden key 'team_name'"):
         main()
     assert not list(out.rglob("*.json"))
+
+
+def test_league_and_patch_slices_are_built_and_pass_privacy_check(world, tmp_path):
+    games, drafts, roles, events, nw = world
+    games = games.copy()
+    games["league"] = ["LCK" if o <= 12 else "LEC" for o in games["game_order"]]
+    games["patch"] = [f"15.{o}" for o in games["game_order"]]  # 15 patches (> MAX_SCALAR_LIST)
+    files = build_snapshot(games, drafts, roles, events, nw, BUILT_ON)
+    manifest = files["manifest.json"]
+    assert manifest["leagues"] == [{"name": "LCK", "n_games": 12}, {"name": "LEC", "n_games": 3}]
+    assert manifest["patches"][0] == {"name": "15.15", "n_games": 1}  # newest patch first
+    assert len(manifest["patches"]) == 15
+    assert [t["team_id"] for t in manifest["slice_teams"]["league:LCK"]] == ["T1", "X"]
+    assert [t["team_id"] for t in manifest["slice_teams"]["league:LEC"]] == ["X", "Z"]
+    assert "league:LCK" in files["league.json"]["slices"]
+    assert "league:LCK" in files["teams/T1.json"]["slices"]
+    assert "league:LEC" not in files["teams/T1.json"]["slices"]
+    assert files["teams/T1.json"]["slices"]["league:LCK"]["all"]["counts"] == {"n_games": 12, "n_series": 4}
+    out = tmp_path / "snap"
+    write_snapshot(files, out)
+    assert check_snapshot(out)[0] == 5

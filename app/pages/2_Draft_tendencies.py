@@ -9,7 +9,7 @@ data = team(selection.team_id)
 name = data.get("team_name") or selection.team_id
 label = WINDOW_LABELS[selection.window]
 try:
-    draft = loader.window_block(data, selection.window)["draft"]
+    draft = loader.window_block(data, selection.window, selection.slice_key)["draft"]
 except loader.SnapshotError as error:
     empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
     st.stop()
@@ -23,7 +23,7 @@ if not d.has_draft_tables(draft):
 st.caption(f"{name}: {d.games_text(draft['n_games'])} in this window "
            f"({draft['n_games_blue']} on blue side, {draft['n_games_red']} on red side). "
            "Shares are the part of those games in which the team did it.")
-st.caption(d.filter_note(name, label))
+st.caption(d.filter_note(name, label, selection.league, selection.patch))
 
 draft_table(d.draft_rows(draft["bans_phase1"]), "Bans, round 1", d.phase_help(1))
 draft_table(d.draft_rows(draft["bans_phase2"]), "Bans, round 2", d.phase_help(2))

@@ -170,7 +170,7 @@ def test_overview_header_shows_team_games_series_window_and_the_filter_note(snap
     assert not at.exception
     text = overview_text(at)
     assert "Bravo" in text and "30 games" in text and "12 series" in text and "All games" in text
-    assert "fp-thin" not in text and "no league or patch filter yet" in text  # 30 games is not thin
+    assert "fp-thin" not in text and "All leagues and patches" in text  # 30 games is not thin
     assert [title.value for title in at.title] == ["Who are we preparing for?"]
 
 
@@ -222,7 +222,7 @@ def test_draft_page_shows_bans_picks_first_picks_and_player_pools(snapshot):
     text = page_text(at)
     assert "Bravo" in text and "30 games" in text and "15 on blue side, 15 on red side" in text
     assert "Ban1a" in text and "Ban2a" in text and "PickAll" in text and "FirstPick" in text
-    assert "Handle-One" in text and "Mid" in text and "Role unclear" in text and "no league or patch filter yet" in text
+    assert "Handle-One" in text and "Mid" in text and "Role unclear" in text and "All leagues and patches" in text
     assert len(at.get("plotly_chart")) == 4  # bans 1 and 2, picks, first picks
     assert "fp-row-thin" in text  # Handle-Two has 3 games, grey; the other rows have 30 or fewer thin ones
 
@@ -296,7 +296,7 @@ def test_fearless_page_shows_chart_usual_picks_fallbacks_and_hidden_games(snapsh
                                                    "Fallbacks from Game 3"]
     text = page_text(at)
     assert "Bravo" in text and "30 games" in text and "10 usual picks" in text
-    assert "2 games in 1 series left out" in text and "no league or patch filter yet" in text
+    assert "2 games in 1 series left out" in text and "All leagues and patches" in text
     assert "Usual00" in text and "FallbackA" in text and "FallbackB" in text
     assert "Game 4, Game 5: Fewer than 5 series reached this game" in text
     assert "Game 4: Fewer than 5 series" in text and "Game 5: Fewer than 5 series" in text
@@ -389,7 +389,7 @@ def test_macro_page_shows_ten_cards_with_values_n_and_league_baselines(snapshot)
     assert [title.value for title in at.title] == ["How do their games start?"]
     text = page_text(at)
     assert all(title in text for title in TITLES) and text.count('<div class="fp-card"') == 10
-    assert "Bravo" in text and "30 games in this window" in text and "no league or patch filter yet" in text
+    assert "Bravo" in text and "30 games in this window" in text and "All leagues and patches" in text
     assert "in 30 games" in text and "in 15 games" in text  # rates, and the games behind each median time
     assert "60%" in text and "7:30" in text and "2.1 grubs" in text and "55%" in text and "31:40" in text
     assert "+1,250 gold" in text and "\u22121 kills" in text
@@ -475,7 +475,7 @@ def test_bridge_page_shows_three_sections_with_nine_cards_each_and_the_notes(sna
     assert [sub.value for sub in at.subheader] == SECTIONS
     text = page_text(at)
     assert text.count('<div class="fp-card"') == 27 + 1  # nine cards per section, one readable champion card
-    assert "Bravo" in text and "30 games in this window" in text and "no league or patch filter yet" in text
+    assert "Bravo" in text and "30 games in this window" in text and "All leagues and patches" in text
     assert "57 comparisons" in text and "by chance" in text
     assert "When 2 or more of their usual picks are locked" in text and "from 60% to 40%" in text
     assert "Low denial: 15 games; High denial: 15 games" in text
@@ -554,7 +554,7 @@ def test_game_plan_page_shows_bans_flow_two_insights_and_the_footer(snapshot):
     assert not at.exception and [title.value for title in at.title] == ["What do I bring to the meeting?"]
     assert at.sidebar.selectbox and at.sidebar.radio
     assert "Game plan: Bravo" in text and "30 games \u00b7 12 series \u00b7 All games" in text
-    assert "no league or patch filter yet" in text
+    assert "All leagues and patches" in text
     assert text.index("Ban1a") < text.index("Ban1b") and "15 of 30" in text and "50%" in text
     assert ("Takes the first drake in 60% of games (league 50%, in 30 games); "
             "median time 7:30 (league 8:00, in 15 games).") in text
@@ -650,3 +650,35 @@ def test_selection_follows_the_user_across_pages(snapshot):
     at.switch_page(f"pages/{PAGES[0]}").run()
     assert not at.exception
     assert at.sidebar.selectbox[0].value == "t1" and at.sidebar.radio[0].value == "last_10"
+
+
+def test_league_and_patch_filters_update_sidebar_and_mutual_reset(tmp_path, monkeypatch):
+    (tmp_path / "teams").mkdir()
+    manifest = {"built_on": "2026-01-01", "windows": ["all", "last_20", "last_10"],
+                "counts": {"teams": 2, "games": 10}, "teams": TEAMS[:2],
+                "leagues": [{"name": "LCK", "n_games": 10}],
+                "patches": [{"name": "15.1", "n_games": 4}],
+                "slice_teams": {"league:LCK": [TEAMS[0]], "patch:15.1": [TEAMS[1]]}}
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (tmp_path / "league.json").write_text(json.dumps({
+        "macro": _macro(30), "bridge": {},
+        "slices": {"league:LCK": {"macro": _macro(10), "bridge": {}},
+                   "patch:15.1": {"macro": _macro(4), "bridge": {}}}}), encoding="utf-8")
+    for tid, name in (("t1", "Alpha"), ("t2", "Bravo")):
+        win = {"counts": {"n_games": 10, "n_series": 4}, "draft": _draft(10), "fearless": _fearless(10),
+               "macro": _macro(10), "bridge": {}}
+        sl = "league:LCK" if tid == "t1" else "patch:15.1"
+        (tmp_path / "teams" / f"{tid}.json").write_text(json.dumps({
+            "team_id": tid, "team_name": name, "windows": {"all": win, "last_20": win, "last_10": win},
+            "slices": {sl: {"all": win, "last_20": win, "last_10": win}}}), encoding="utf-8")
+    monkeypatch.setenv("FP_SNAPSHOT", str(tmp_path))
+    at = run(f"pages/{OVERVIEW}")
+    at.sidebar.selectbox[1].select("LCK").run()
+    assert not at.exception
+    assert at.sidebar.selectbox[0].value == "t1"
+    assert "League: LCK" in page_text(at)
+    at.sidebar.selectbox[2].select("15.1").run()
+    assert not at.exception
+    assert at.sidebar.selectbox[1].value == "all"
+    assert at.sidebar.selectbox[0].value == "t2"
+    assert "Patch: 15.1" in page_text(at)

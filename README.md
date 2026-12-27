@@ -8,9 +8,8 @@ Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2
 (Macro Scouting and Draft Management). Solo project.
 
 > **Status:** the data pipeline, metrics (including objective priority), snapshot builder and Streamlit
-> pages through C7 are built; C8 polish is complete. Remaining MVP work is listed in
-> `BACKLOG.md` and `TASKS.md`, including league and patch filters, deployment, outside testing
-> and submission materials.
+> pages through C7 are built; C8 polish, E1 CI and league/patch filters are complete. Remaining MVP work
+> is listed in `BACKLOG.md` and `TASKS.md`, including deployment, outside testing and submission materials.
 
 ## What it does (target)
 

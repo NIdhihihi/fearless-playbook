@@ -84,12 +84,41 @@ def _window_counts(games: pd.DataFrame, team_id: str, window: str) -> dict:
     return {"n_games": len(mine), "n_series": int(mine["series_id"].nunique())}
 
 
-def team_file(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, events: pd.DataFrame,
-              team_nw: pd.DataFrame, team_id: str, leagues: dict[str, dict]) -> dict:
-    """One team's file: the window counts and the four metric blocks per window.
+def _patch_sort_key(patch: str) -> tuple:
+    """Sort key so newer patches come first (e.g. 15.2 before 15.1 before 14.24)."""
+    parts = []
+    for part in str(patch).split("."):
+        parts.append((0, -int(part), "") if part.isdigit() else (1, 0, part.casefold()))
+    return tuple(parts)
 
-    `leagues` is the league bridge per window.
-    """
+
+def _filter_entries(games: pd.DataFrame, col: str) -> list[dict]:
+    """[{name, n_games}] for non-empty values of `col` in `games`."""
+    if col not in games.columns:
+        return []
+    series = games[col].dropna().astype(str).str.strip()
+    series = series[series != ""]
+    if series.empty:
+        return []
+    counts = series.value_counts().to_dict()
+    names = sorted(counts, key=_patch_sort_key if col == "patch" else str.casefold)
+    return [{"name": name, "n_games": int(counts[name])} for name in names]
+
+
+def _game_slices(games: pd.DataFrame) -> list[tuple[str, pd.DataFrame]]:
+    """('all', games) plus one slice per league and one per patch."""
+    slices: list[tuple[str, pd.DataFrame]] = [("all", games)]
+    for entry in _filter_entries(games, "league"):
+        name = entry["name"]
+        slices.append((f"league:{name}", games[games["league"].astype(str).str.strip() == name]))
+    for entry in _filter_entries(games, "patch"):
+        name = entry["name"]
+        slices.append((f"patch:{name}", games[games["patch"].astype(str).str.strip() == name]))
+    return slices
+
+
+def _windows_block(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, events: pd.DataFrame,
+                   team_nw: pd.DataFrame, team_id: str, leagues: dict[str, dict]) -> dict:
     windows = {}
     for window in WINDOWS:
         windows[window] = {
@@ -99,18 +128,51 @@ def team_file(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, ev
             "macro": team_macro(games, events, team_id, window, team_nw),
             "bridge": team_bridge(games, drafts, events, team_id, window, team_nw, leagues[window]),
         }
-    return {"team_id": team_id, "team_name": _team_name(games, team_id), "windows": windows}
+    return windows
 
 
-def league_file(macro: dict, leagues: dict[str, dict]) -> dict:
-    return {"macro": macro, "bridge": leagues}
+def team_file(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame, events: pd.DataFrame,
+              team_nw: pd.DataFrame, team_id: str, leagues: dict[str, dict],
+              slice_frames: list[tuple[str, pd.DataFrame, dict[str, dict]]] | None = None) -> dict:
+    """One team's file: the window counts and the four metric blocks per window, plus filter slices.
+
+    `leagues` is the league bridge per window for all games.
+    """
+    windows = _windows_block(games, drafts, roles, events, team_nw, team_id, leagues)
+    slices = {}
+    for slice_key, sub_games, sub_leagues in (slice_frames or []):
+        if _n_games(sub_games, team_id) > 0:
+            slices[slice_key] = _windows_block(sub_games, drafts, roles, events, team_nw, team_id, sub_leagues)
+    out = {"team_id": team_id, "team_name": _team_name(games, team_id), "windows": windows}
+    if slices:
+        out["slices"] = slices
+    return out
 
 
-def manifest(games: pd.DataFrame, ids: list[str], built_on: str) -> dict:
+def league_file(macro: dict, leagues: dict[str, dict],
+                slice_baselines: dict[str, dict] | None = None) -> dict:
+    out = {"macro": macro, "bridge": leagues}
+    if slice_baselines:
+        out["slices"] = slice_baselines
+    return out
+
+
+def manifest(games: pd.DataFrame, ids: list[str], built_on: str,
+             slice_frames: list[tuple[str, pd.DataFrame]] | None = None) -> dict:
     teams = [{"team_id": team_id, "team_name": _team_name(games, team_id),
               "n_games": _n_games(games, team_id)} for team_id in ids]
-    return {"built_on": built_on, "software_version": software_version(), "windows": list(WINDOWS),
-            "counts": {"teams": len(ids), "games": len(games)}, "teams": teams}
+    slice_teams = {}
+    for slice_key, sub_games in (slice_frames or []):
+        entries = [{"team_id": tid, "team_name": _team_name(sub_games, tid),
+                    "n_games": _n_games(sub_games, tid)}
+                   for tid in team_ids(sub_games)]
+        slice_teams[slice_key] = [e for e in entries if e["n_games"] > 0]
+    out = {"built_on": built_on, "software_version": software_version(), "windows": list(WINDOWS),
+           "counts": {"teams": len(ids), "games": len(games)}, "teams": teams,
+           "leagues": _filter_entries(games, "league"), "patches": _filter_entries(games, "patch")}
+    if slice_teams:
+        out["slice_teams"] = slice_teams
+    return out
 
 
 def build_snapshot(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFrame,
@@ -124,10 +186,18 @@ def build_snapshot(games: pd.DataFrame, drafts: pd.DataFrame, roles: pd.DataFram
         if not SAFE_ID.fullmatch(team_id):
             raise ValueError(f"team id {team_id!r} is not usable as a file name")
     leagues = {window: league_bridge(games, drafts, events, window, team_nw) for window in WINDOWS}
-    files = {"manifest.json": manifest(games, ids, built_on),
-             "league.json": league_file(league_macro(games, events, team_nw), leagues)}
+    extra_slices = [(key, sub) for key, sub in _game_slices(games) if key != "all"]
+    slice_baselines: dict[str, dict] = {}
+    slice_frames: list[tuple[str, pd.DataFrame, dict[str, dict]]] = []
+    for slice_key, sub_games in extra_slices:
+        sub_leagues = {window: league_bridge(sub_games, drafts, events, window, team_nw) for window in WINDOWS}
+        slice_baselines[slice_key] = {"macro": league_macro(sub_games, events, team_nw), "bridge": sub_leagues}
+        slice_frames.append((slice_key, sub_games, sub_leagues))
+    files = {"manifest.json": manifest(games, ids, built_on, extra_slices),
+             "league.json": league_file(league_macro(games, events, team_nw), leagues, slice_baselines)}
     for team_id in ids:
-        files[f"teams/{team_id}.json"] = team_file(games, drafts, roles, events, team_nw, team_id, leagues)
+        files[f"teams/{team_id}.json"] = team_file(games, drafts, roles, events, team_nw,
+                                                   team_id, leagues, slice_frames)
     return {path: clean(content) for path, content in files.items()}
 
 

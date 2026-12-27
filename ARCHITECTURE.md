@@ -13,7 +13,7 @@ GRID feeds (.jsonl.zst, local)
    -> checks.py             [built]   week-1 data checks
    -> metrics / aggregate   [built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label)
    -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
-   -> Streamlit app         [partly built] skeleton, sidebar, shared components, the Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge and Game plan pages built (`plan_text.py` words the plan); C8 polish complete; league/patch filters and deploy remain; reads the snapshot
+   -> Streamlit app         [built]      skeleton, sidebar (team, league, patch, window), shared components, Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, Bridge and Game plan pages built (`plan_text.py` words the plan); C8 polish complete; deploy remains; reads the snapshot
 ```
 
 ## Stack
@@ -167,9 +167,9 @@ sorted-key JSON (default folder `snapshot/`, or `FP_SNAPSHOT`). It adds no metri
 
 | File | Contents |
 |---|---|
-| `manifest.json` | `built_on` (date only), `software_version`, `windows`, `counts` (teams, games), `teams` (`team_id`, `team_name`, `n_games`) |
-| `league.json` | `macro` (league baseline) and `bridge` per window |
-| `teams/<team_id>.json` | `team_id`, `team_name`, and per window (`all`, `last_20`, `last_10`) `counts` (`n_games`, and `n_series`: series with at least one game in the window) and the blocks `draft`, `fearless`, `macro`, `bridge`, exactly as the metric functions return them |
+| `manifest.json` | `built_on` (date only), `software_version`, `windows`, `counts` (teams, games), `teams` (`team_id`, `team_name`, `n_games`), plus `leagues`, `patches` (`{name, n_games}`) and `slice_teams` per filter slice |
+| `league.json` | `macro` (league baseline) and `bridge` per window, plus `slices` per league/patch filter |
+| `teams/<team_id>.json` | `team_id`, `team_name`, and per window (`all`, `last_20`, `last_10`) `counts` (`n_games`, and `n_series`: series with at least one game in the window) and the blocks `draft`, `fearless`, `macro`, `bridge`, plus `slices` per league/patch filter |
 
 Privacy rule: only aggregates with their `n`; no game or series ids, timestamps, events or per-game rows. The draft
 `players` table is published by `player_name` (public pro handles), never by `player_id`. `team_id` is the one id kept,

@@ -64,3 +64,7 @@
 ## Dec 26, 2026
 - E1 done: added GitHub Actions CI workflow (.github/workflows/ci.yml) running Python 3.12, pytest and check_no_data.sh with full git history on push and pull_request.
 - Verification: 496 tests passed and git data-safety check reported OK; next task: league/patch filters (separate session) and E2 (deploy).
+
+## Dec 27, 2026
+- Filters done: added pre-computed league and patch slices in snapshot.py and mutually-resetting League/Patch sidebar filters across all app pages.
+- Verification: 500 tests passed and git data-safety check reported OK; run snapshot builder locally before E2 (deploy).
