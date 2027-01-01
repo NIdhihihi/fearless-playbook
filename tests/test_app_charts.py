@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from charts import (ACCENT, BACKGROUND, CHART_ROWS, GREY, GRID, TEXT, bar_figure, chart_title, collapse_figure,
-                    collapse_title)
+                    collapse_title, macro_grouped_bar_figure, win_donut_figure, win_estimate_figure)
 from display import collapse_points, draft_rows
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +50,7 @@ def test_collapse_line_has_percent_values_labels_and_gaps_for_hidden_games():
     assert list(line.y) == [0.0, 25.0, 50.0, None, None]
     assert list(line.text) == ["0%", "25%", "50%", "", ""]
     assert line.connectgaps is False and "markers" in line.mode and line.line.shape == "linear"
-    assert line.marker.color == ACCENT
+    assert list(line.marker.color) == [ACCENT, ACCENT, GREY, GREY, GREY]
 
 
 def test_collapse_ticks_carry_the_series_count_and_the_axis_is_0_to_100_percent():
@@ -113,3 +113,23 @@ def test_bar_figure_draws_baseline_vline_when_provided():
     assert fig.layout.shapes[0].line.dash == "dash"
     assert fig.layout.shapes[0].line.color == GREY
     assert any("League: 25%" in a.text for a in fig.layout.annotations)
+
+
+def test_win_donut_and_grouped_macro_and_win_estimate_figures():
+    donut = win_donut_figure(0.62, 30)
+    assert donut.data[0].hole == 0.72
+    assert "62.0%" in donut.layout.annotations[0].text
+    assert "min n = 30" in donut.layout.title.text
+
+    macro = {"first_drake": {"value": 0.6, "n": 30}, "first_tower": {"value": 0.45, "n": 30}}
+    league = {"first_drake": {"value": 0.5, "n": 400}, "first_tower": {"value": 0.5, "n": 400}}
+    grouped = macro_grouped_bar_figure(macro, league)
+    assert grouped.layout.barmode == "group"
+    assert len(grouped.data) == 2
+    assert list(grouped.data[0].x) == ["1st Drake", "1st Tower"]
+
+    contrib = [{"label": "Gold lead", "contribution": 0.35, "n": 30},
+               {"label": "Baron first", "contribution": -0.2, "n": 30}]
+    wf = win_estimate_figure(contrib)
+    assert list(wf.data[0].x) == [0.35, -0.2]
+    assert "min n = 30" in wf.layout.title.text

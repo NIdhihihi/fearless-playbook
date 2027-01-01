@@ -8,20 +8,22 @@ from components import BRIDGE_CARDS_PER_ROW
 from display import MACRO_ROWS
 
 CSS = (Path(__file__).resolve().parents[1] / "app" / "style.css").read_text(encoding="utf-8").upper()
-CARD, MUTED = "#13213B", "#C5CEDC"
+CARD, MUTED = "#17110A", "#B3A384"
 MIN_RATIO = 4.5
 
 PAIRS = [  # (text, background, where it is used)
-    (TEXT, BACKGROUND, "page text, table cells, tags, empty-state title"),
-    (TEXT, CARD, "card values and titles, plan"),
-    (MUTED, BACKGROUND, "table headers, empty-state text"),
+    (TEXT, BACKGROUND, "page text, table cells, tags"),
+    (TEXT, CARD, "card values and titles"),
+    (MUTED, BACKGROUND, "captions, footers on the page"),
     (MUTED, CARD, "captions, n lines, line labels"),
     (GREY, BACKGROUND, "thin rows, footers on the page"),
     (GREY, CARD, "thin values, notes, baseline, footers"),
-    ("#04121F", ACCENT, "strong badge"),
-    ("#1A1203", "#FBBF24", "suggestive badge"),
-    (TEXT, "#3B4A63", "no clear difference badge"),
-    (MUTED, "#26324A", "not enough data badge"),
+    (BACKGROUND, ACCENT, "strong accent"),
+    ("#F6E3B0", "#3A2B14", "strong badge (neutral antique gold)"),
+    (BACKGROUND, "#F2C14E", "suggestive badge"),
+    (TEXT, "#4A3A1C", "no clear difference badge"),
+    ("#0E1A33", "#F0E6D2", "parchment game plan text"),
+    ("#566683", "#F0E6D2", "parchment game plan muted text"),
     ("#555555", "#FFFFFF", "print: thin text"),
     ("#111111", "#FFFFFF", "print: plan text"),
 ]
@@ -53,6 +55,6 @@ def test_no_row_has_more_than_four_cards():
 
 
 def test_the_screen_pairs_are_really_in_the_stylesheet():
-    for text, background, _ in PAIRS[:10]:
+    for text, background, _ in PAIRS[:12]:
         assert text.upper() in CSS or text.upper() == TEXT.upper()
         assert background.upper() in CSS or background.upper() == BACKGROUND.upper()

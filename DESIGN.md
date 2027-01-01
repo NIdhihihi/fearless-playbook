@@ -26,8 +26,9 @@ screen in under a minute. Design for fast reading and trust.
 
 ## Visual style
 
-- Dark navy background with light text; one accent colour (cyan) for the selected team;
-  a neutral grey for the league baseline. Do not use team or Riot logos or assets.
+- Dark espresso background (`#0B0805`) with warm cream text (`#F5EAD2`); Shurima gold (`#D9B25F`)
+  and sun-orange (`#E8873A`) accents; muted stone grey (`#B3A384`) for league baselines and thin
+  samples. Do not use team or Riot logos or assets.
 - Colour-blind-safe pairs only (blue and orange for two teams). Never rely on colour alone:
   add labels, markers or patterns.
 - Typeface: a clean sans (Inter, falling back to the system sans). Numbers use tabular figures.

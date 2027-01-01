@@ -415,7 +415,7 @@ def test_macro_cards_are_three_rows_of_4_4_and_2_in_the_agreed_order():
     assert rows[2][0]["help"] == (
         "Team net worth minus the opponent's at the first recorded game state at or after 15:00; "
         "positive means the team has more gold.")
-    assert "n counts games with at least one decided race" in rows[1][2]["help"]
+    assert "won by 15:00" in rows[1][2]["help"]
 
 
 def test_a_first_objective_card_has_a_rate_line_and_a_median_time_line_with_baselines():
@@ -471,7 +471,7 @@ def test_single_line_cards_use_the_right_field_and_kind():
 def test_leads_show_signed_text_and_their_own_n():
     gold, kills = (c["lines"][0] for c in macro_cards(_macro(), _league())[2])
     assert (gold["value_text"], gold["n_text"], gold["baseline_text"]) == ("+1,250 gold", "in 18 games", "+1,250 gold")
-    assert kills["value_text"] == f"{MINUS}1 kills" and kills["n_text"] == "in 20 games"
+    assert kills["value_text"] == f"{MINUS}1 kill" and kills["n_text"] == "in 20 games"
 
 
 def test_a_missing_or_empty_league_gives_no_baseline_and_no_error():

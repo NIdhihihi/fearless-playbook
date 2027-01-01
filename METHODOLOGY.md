@@ -1,6 +1,6 @@
 # Methodology: Fearless Playbook
 
-This document describes how Fearless Playbook turns local GRID League of Legends match feeds into verified, aggregate-only coaching insights — and where the data stops.
+This document describes how Fearless Playbook turns local GRID League of Legends match feeds into verified, aggregate-only coaching insights, along with the current data limits.
 
 ## 1. Data pipeline and cleaning
 

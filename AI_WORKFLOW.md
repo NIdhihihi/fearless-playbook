@@ -25,7 +25,7 @@ Both `.idea/` and `.junie/` are committed to the repository (audited in `E4` wit
 
 - **Pure, testable architecture:** kept metric computation (`src/fearless_playbook/metrics/`) strictly separated from display formatting (`app/display.py`), chart styling (`app/charts.py`), and Streamlit rendering (`app/pages/`). This made **524 automated tests** possible without touching real match data.
 - **Privacy-by-design enforcement:** built `check_snapshot` inside `snapshot.py` (forbidden keys, date regex, list length cap, 15 MB size cap) and a full parameterized Streamlit walk-through test (`test_app_smoke.py`) verifying every big number (`fp-value`) displays its sample size (`fp-n`).
-- **Incremental UI & polish:** delivered all 8 Streamlit pages (`Home`, Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, The bridge, Game plan, Fearless series board, Win estimate & anti-strat) with a consistent navy/cyan palette and accessible contrast checks (`test_app_contrast.py`).
+- **Incremental UI & polish:** delivered all 9 Streamlit pages (`Home`, Opponent overview, Draft tendencies, Fearless pool collapse, Macro fingerprint, The bridge, Game plan, Fearless series board, Win estimate & anti-strat) with a consistent Shurima Gold & Sun-Orange palette and accessible contrast checks (`test_app_contrast.py`).
 
 ## 4. Where AI/initial assumptions fell short and how they were corrected
 

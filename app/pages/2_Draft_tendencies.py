@@ -30,27 +30,19 @@ def _baseline(key: str) -> float | None:
     return float(value) if isinstance(value, (int, float)) else None
 
 
-st.caption(f"{name}: {d.games_text(draft['n_games'])} in this window "
-           f"({draft['n_games_blue']} on blue side, {draft['n_games_red']} on red side). "
-           "Shares are the part of those games in which the team did it.")
-st.caption(d.filter_note(name, label, selection.league, selection.patch))
-if not isinstance(league_draft, dict):
-    st.caption("League baseline lines will appear automatically once snapshot/league.json includes a draft block.")
+st.caption(f"{name}: {d.games_text(draft['n_games'])} ({draft['n_games_blue']} blue, {draft['n_games_red']} red) · "
+           f"{d.filter_note(name, label, selection.league, selection.patch)}")
 
-draft_table(d.draft_rows(draft["bans_phase1"]), "Bans, round 1", d.phase_help(1),
+draft_table(d.draft_rows(draft["bans_phase1"]), f"Bans made by {name}, round 1", d.phase_help(1),
             baseline_rate=_baseline("bans_phase1_mean_rate"))
-draft_table(d.draft_rows(draft["bans_phase2"]), "Bans, round 2", d.phase_help(2),
+draft_table(d.draft_rows(draft["bans_phase2"]), f"Bans made by {name}, round 2", d.phase_help(2),
             baseline_rate=_baseline("bans_phase2_mean_rate"))
 
-side = st.radio("Side", d.SIDES, horizontal=True, key="draft_side",
-                help="Blue and red are the two sides of the map. The side changes the pick order.")
+side = st.radio("Side", d.SIDES, horizontal=True, key="draft_side")
 side_baseline_key = {"All": "picks_all_mean_rate", "Blue": "picks_blue_mean_rate",
                      "Red": "picks_red_mean_rate"}[side]
 draft_table(d.side_rows(draft, side), f"Picks, {side.lower()} side" if side != "All" else "Picks, all games",
-            f"Rates divide by the {d.games_text(d.side_games(draft, side))} the team played"
-            + ("." if side == "All" else f" on {side.lower()} side."),
             baseline_rate=_baseline(side_baseline_key))
 draft_table(d.draft_rows(draft["first_picks"]), "First picks",
-            "The first champion the team locked in. It shows what they value most.",
             baseline_rate=_baseline("first_picks_mean_rate"))
 player_pool_table(draft.get("players"))

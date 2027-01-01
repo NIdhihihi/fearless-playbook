@@ -2,8 +2,8 @@ import streamlit as st
 
 import display as d
 import snapshot_loader as loader
-from components import (WINDOW_LABELS, collapse_chart, empty_state, fallback_table, start_page, team,
-                        usual_picks_table)
+from components import (WINDOW_LABELS, _arc_gauge_svg, _e, _html, collapse_chart, empty_state, fallback_table,
+                        start_page, team, usual_picks_table)
 
 selection = start_page("What happens by Game 3?", "Fearless pool collapse")
 data = team(selection.team_id)
@@ -30,12 +30,19 @@ if all(point["hidden"] for point in points):
                 "Pick a longer window in the sidebar.")
     st.stop()
 
-st.caption(f"{name}: {d.games_text(block['n_games'])} in this window, {block['usual_picks_n']} usual picks. "
-           "In a Fearless series a champion picked by either team is locked for the rest of the series. "
-           + d.excluded_text(block))
-st.caption(d.filter_note(name, label, selection.league, selection.patch))
+g3 = next((p for p in points if p["game_number"] == 3), None)
+if g3 and not g3["hidden"]:
+    thin_cls = " fp-thin" if d.is_thin(g3["series_n"]) else ""
+    gauge = _arc_gauge_svg(g3["share"])
+    _html(f'<div class="fp-card{thin_cls}"><div class="fp-eyebrow">Game 3 Lock Snapshot</div>'
+          f'<div class="fp-gauge-row"><div class="fp-value">{_e(g3["share_text"])}</div>{gauge}</div>'
+          f'<div class="fp-caption">of usual picks already locked before Game 3 starts</div>'
+          f'<div class="fp-n">{_e(g3["n_label"])}</div></div>')
+
+st.caption(f"{name}: {d.games_text(block['n_games'])} · {block['usual_picks_n']} usual picks · "
+           f"{d.excluded_text(block)} {d.filter_note(name, label, selection.league, selection.patch)}")
 
 collapse_chart(points)
 usual_picks_table(d.usual_pick_rows(block))
 fallback_table(d.fallback_sections(block["by_game"]))
-st.caption("Association, not cause: a rising locked share describes the series, it does not explain results.")
+st.caption("Association, not cause.")

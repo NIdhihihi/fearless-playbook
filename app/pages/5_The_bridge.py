@@ -22,15 +22,25 @@ if not d.has_bridge(block):
     empty_state("This snapshot has no bridge data. Rebuild it with: python -m fearless_playbook.snapshot")
     st.stop()
 
-st.caption(f"{name}: {d.games_text(games)} in this window. "
-           "How the team's results differ when its usual picks are locked, by game number and by side.")
-st.caption(d.filter_note(name, label, selection.league, selection.patch))
-st.caption(d.direction_note())
-st.caption(d.comparisons_note(block.get("n_comparisons")))
+st.caption(f"{name}: {d.games_text(games)} · {d.comparisons_note(block.get('n_comparisons'))} "
+           f"{d.filter_note(name, label, selection.league, selection.patch)}")
 
-for section in d.bridge_sections(block):
-    bridge_section(section)
-    if section["key"] == "denial":
+sections = d.bridge_sections(block)
+tab_denial, tab_gn, tab_side, tab_champs = st.tabs(
+    ["Fearless denial", "Game 1 vs 2+", "Blue vs Red", "Champion splits"]
+)
+with tab_denial:
+    bridge_section(sections[0])
+    with st.expander("Games per denial count", expanded=False):
         denial_count_table(d.denial_count_rows(block["denial"].get("denial_counts")))
-exploratory_section(block.get("champions"))
-st.caption("Association, not cause: these cards compare groups of games; they do not show why results differ.")
+    st.caption(d.direction_note())
+with tab_gn:
+    bridge_section(sections[1])
+    st.caption(d.direction_note())
+with tab_side:
+    bridge_section(sections[2])
+    st.caption(d.direction_note())
+with tab_champs:
+    exploratory_section(block.get("champions"))
+
+st.caption("Association, not cause.")

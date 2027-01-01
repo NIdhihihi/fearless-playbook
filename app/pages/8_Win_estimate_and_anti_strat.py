@@ -1,5 +1,6 @@
 import streamlit as st
 
+import charts
 import display as d
 import snapshot_loader as loader
 from components import WINDOW_LABELS, _e, _html, _table, empty_state, league, start_page, team
@@ -27,12 +28,7 @@ if draft_block and draft_block.get("n_games") == 0:
 league_macro = (league(selection.slice_key) or {}).get("macro")
 st.caption(d.filter_note(name, label, selection.league, selection.patch))
 
-st.subheader("Explainable win estimate (heuristic logistic model)")
-st.caption(
-    "Uses explicit, fixed log-odds weights comparing this team's macro numbers to the league baseline "
-    "(base rate 50%). Not a fitted black-box model, and not a causal prediction. Features under 8 games "
-    "are excluded."
-)
+st.subheader("Explainable win estimate")
 estimate = estimate_win_rate(macro_block, league_macro)
 if estimate["thin"]:
     empty_state("Not enough macro data (at least 8 games per feature plus a league baseline) "
@@ -40,11 +36,14 @@ if estimate["thin"]:
 else:
     prob_pct = f"{estimate['probability'] * 100:.1f}%"
     _html(
-        f'<div class="fp-card"><div class="fp-card-title">Estimated win rate (vs average team)</div>'
+        f'<div class="fp-card"><div class="fp-eyebrow">Heuristic Log-Odds Model ({_e(name)} vs league avg)</div>'
+        f'<div class="fp-card-title">Estimated win rate vs league average</div>'
         f'<div class="fp-value">{_e(prob_pct)}</div>'
         f'<div class="fp-n">min feature sample: in {estimate["n_min_feature"]} games '
         f'({len(estimate["contributions"])} features)</div></div>'
     )
+    st.plotly_chart(charts.win_estimate_figure(estimate["contributions"]), use_container_width=True,
+                    config={"displayModeBar": False})
     body = [
         (
             False,
@@ -59,28 +58,30 @@ else:
         )
         for row in estimate["contributions"]
     ]
-    _html(_table(
-        ["Feature", "Team", "League", "Weight / scale", "Log-odds shift", "Sample"],
-        body,
-    ))
+    with st.expander("Show calculation table", expanded=False):
+        _html(_table(
+            ["Feature", "Team", "League", "Weight / scale", "Log-odds shift", "Sample"],
+            body,
+        ))
     if estimate["skipped"]:
         notes = ", ".join(f"{s['label']} ({s['reason']})" for s in estimate["skipped"])
         st.caption("Excluded features: " + notes)
 
 st.subheader("Anti-strat ban ranking")
-st.caption(
-    f"Ranks unlocked usual picks by: pick rate + {FIRST_PICK_WEIGHT:.1f} × first-pick share. "
-    "Higher score means a champion the opponent both picks often and prioritizes early in draft."
-)
+st.caption(f"Score = pick rate + {FIRST_PICK_WEIGHT:.1f} × first-pick share.")
 usual_picks = (fearless_block or {}).get("usual_picks") or []
 first_picks = (draft_block or {}).get("first_picks") or []
 if not usual_picks:
     st.caption("No usual picks available in this window to rank anti-strat bans.")
 else:
     options = champion_options(draft_block, fearless_block)
+    shared = [c for c in st.session_state.get("shared_locked_picks", []) if c in options]
+    if shared:
+        st.caption(f"Synced from Series Board: {', '.join(shared)}")
     locked = st.multiselect(
         "Already locked in this series (optional)",
         options=options,
+        default=shared,
         key="anti_strat_locked",
         placeholder="Select champions already played...",
     )
@@ -109,10 +110,4 @@ else:
         if any(thin for thin, _ in ban_body):
             _html(f'<div class="fp-note">{_e(d.thin_note())} Grey rows have fewer than {d.MIN_N} games.</div>')
 
-st.subheader("Approximate jungle route heatmap")
-st.caption(
-    "Not shown in this snapshot-only app: per-game map coordinates and timestamps are intentionally "
-    "excluded from the committed snapshot to satisfy data-licensing and privacy rules (RULES.md). "
-    "Adding a heatmap would require a local cache rebuild exporting aggregated grid bins."
-)
 st.caption("Association, not cause.")

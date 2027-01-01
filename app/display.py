@@ -61,7 +61,7 @@ DRAFT_KEYS = ("bans_phase1", "bans_phase2", "picks_all", "picks_blue", "picks_re
 SIDES = ("All", "Blue", "Red")  # the pick table toggle
 SIDE_KEYS = {"All": ("picks_all", "n_games"), "Blue": ("picks_blue", "n_games_blue"),
              "Red": ("picks_red", "n_games_red")}
-PHASE_HELP = {1: "Ban round 1: the first bans, made before the sixth champion is picked.",
+PHASE_HELP = {1: "Ban round 1: the opening 6 bans, made before the first champion is picked.",
               2: "Ban round 2: the bans made after the first six champions are picked."}
 PLAYER_CHAMPIONS = 5  # champions shown per player
 FEARLESS_KEYS = ("usual_picks", "by_game")
@@ -82,9 +82,7 @@ MACRO_ROWS = (
      "Baron: the biggest neutral monster, taken late; a large power boost for the team that kills it.",
      (("Took it first", "value", "n", "rate"),)),
     ("objective_priority", "Objective priority",
-     "By 15:00, compare who takes the first dragon, Rift Herald, Void Grubs and first tower. "
-     "For each game, divide races this team wins by all decided races, then average the game shares. "
-     "Ties and objectives not taken by then are excluded; n counts games with at least one decided race.",
+     "Share of decided early objective races (dragon, Herald, Grubs, first tower) won by 15:00.",
      (("Average share", "value", "n", "rate"),)),
     ("game_length", "Game length", "How long a game lasts from start to finish.",
      (("Median", "median_s", "n", "seconds"),))), (
@@ -372,7 +370,8 @@ def format_value(value: float | None, kind: str) -> str:
     if kind == "seconds":
         return _signed(_clock(value), value) if value < 0 else _clock(value)
     if kind in ("kills", "towers"):
-        return _signed(_plain(value), round(value, 1)) + f" {kind}"
+        unit = kind[:-1] if abs(round(value, 1)) == 1 else kind
+        return _signed(_plain(value), round(value, 1)) + f" {unit}"
     if kind == "gold":
         return _signed(f"{abs(value):,.0f}", round(value)) + " gold"
     return f"{value:g} {kind}".strip()

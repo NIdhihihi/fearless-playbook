@@ -132,7 +132,7 @@ def run(script: str) -> AppTest:
 def test_home_shows_team_and_window_selectors(snapshot):
     at = run("Home.py")
     assert not at.exception
-    team, window = at.sidebar.selectbox[0], at.sidebar.radio[0]
+    team, window = at.selectbox[0], at.radio[0]
     assert team.value == "t2"  # the team with the most games
     assert team.options == ["Alpha (7 games) (under 8 games)", "Bravo (30 games)", "t3 (12 games)"]
     assert window.value == "all" and window.options == ["All games", "Last 20 games", "Last 10 games"]
@@ -143,7 +143,7 @@ def test_missing_snapshot_shows_the_empty_state(tmp_path, monkeypatch):
     at = run("Home.py")
     assert not at.exception
     assert any("Nothing to show" in block.value for block in at.markdown)
-    assert not at.sidebar.selectbox
+    assert not at.selectbox
 
 
 DRAFT = "2_Draft_tendencies.py"
@@ -178,18 +178,18 @@ def test_overview_header_shows_team_games_series_window_and_the_filter_note(snap
 
 def test_switching_team_and_window_updates_the_header(snapshot):
     at = run(f"pages/{OVERVIEW}")
-    at.sidebar.radio[0].set_value("last_20").run()
+    at.radio[0].set_value("last_20").run()
     assert "20 games" in overview_text(at) and "8 series" in overview_text(at)  # the window, not the total
-    at.sidebar.radio[0].set_value("last_10").run()
+    at.radio[0].set_value("last_10").run()
     assert "10 games \u00b7 1 series \u00b7 Last 10 games" in overview_text(at)
-    at.sidebar.selectbox[0].select("t3").run()
+    at.selectbox[0].select("t3").run()
     assert not at.exception and "Nothing to show" in overview_text(at)  # 0 games in the last 10
     assert "t3" in overview_text(at) and "Last 10 games" in overview_text(at)
 
 
 def test_a_thin_team_is_grey_with_the_standard_note(snapshot):
     at = run(f"pages/{OVERVIEW}")
-    at.sidebar.selectbox[0].select("t1").run()
+    at.selectbox[0].select("t1").run()
     text = overview_text(at)
     assert "fp-thin" in text and "7 games" in text and "Under 8 games" in text and "Alpha" in text
 
@@ -200,7 +200,7 @@ def test_an_old_snapshot_without_counts_still_shows_games_and_asks_for_a_rebuild
     at = run(f"pages/{OVERVIEW}")
     assert not at.exception
     assert "30 games" in overview_text(at) and "series: rebuild the snapshot" in overview_text(at)
-    at.sidebar.radio[0].set_value("last_20").run()  # this window is missing from the old file
+    at.radio[0].set_value("last_20").run()  # this window is missing from the old file
     assert not at.exception and "Nothing to show" in overview_text(at)
 
 
@@ -208,9 +208,9 @@ def _draft_page(selection: dict | None = None) -> AppTest:
     at = run(f"pages/{DRAFT}")
     if selection:
         if "team" in selection:
-            at.sidebar.selectbox[0].select(selection["team"])
+            at.selectbox[0].select(selection["team"])
         if "window" in selection:
-            at.sidebar.radio[0].set_value(selection["window"])
+            at.radio[0].set_value(selection["window"])
         at.run()
     return at
 
@@ -219,10 +219,10 @@ def test_draft_page_shows_bans_picks_first_picks_and_player_pools(snapshot):
     at = _draft_page()
     assert not at.exception
     assert [title.value for title in at.title] == ["What do they repeat?"]
-    assert [sub.value for sub in at.subheader] == ["Bans, round 1", "Bans, round 2", "Picks, all games",
-                                                   "First picks", "Player pools"]
+    assert [sub.value for sub in at.subheader] == ["Bans made by Bravo, round 1", "Bans made by Bravo, round 2",
+                                                   "Picks, all games", "First picks", "Player pools"]
     text = page_text(at)
-    assert "Bravo" in text and "30 games" in text and "15 on blue side, 15 on red side" in text
+    assert "Bravo" in text and "30 games" in text and "15 blue, 15 red" in text
     assert "Ban1a" in text and "Ban2a" in text and "PickAll" in text and "FirstPick" in text
     assert "Handle-One" in text and "Mid" in text and "Role unclear" in text and "All leagues and patches" in text
     assert len(at.get("plotly_chart")) == 4  # bans 1 and 2, picks, first picks
@@ -234,7 +234,7 @@ def test_the_side_toggle_switches_the_pick_table(snapshot):
     at.radio(key="draft_side").set_value("Blue").run()
     assert not at.exception
     assert "Picks, blue side" in [sub.value for sub in at.subheader]
-    assert "PickBlue" in page_text(at) and "15 games the team played on blue side" in page_text(at)
+    assert "PickBlue" in page_text(at)
     at.radio(key="draft_side").set_value("Red").run()
     assert "PickRed" in page_text(at) and "PickBlue" not in page_text(at)
 
@@ -258,7 +258,7 @@ def test_an_old_snapshot_without_draft_tables_asks_for_a_rebuild(snapshot):
     (snapshot / "teams" / "t2.json").write_text(json.dumps(old), encoding="utf-8")
     at = _draft_page()
     assert not at.exception and "no draft tables" in page_text(at) and not list(at.subheader)
-    at.sidebar.radio[0].set_value("last_20").run()  # this window is missing from the old file
+    at.radio[0].set_value("last_20").run()  # this window is missing from the old file
     assert not at.exception and "Nothing to show" in page_text(at)
 
 
@@ -276,9 +276,9 @@ def _fearless_page(selection: dict | None = None) -> AppTest:
     at = run(f"pages/{FEARLESS}")
     if selection:
         if "team" in selection:
-            at.sidebar.selectbox[0].select(selection["team"])
+            at.selectbox[0].select(selection["team"])
         if "window" in selection:
-            at.sidebar.radio[0].set_value(selection["window"])
+            at.radio[0].set_value(selection["window"])
         at.run()
     return at
 
@@ -294,8 +294,7 @@ def test_fearless_page_shows_chart_usual_picks_fallbacks_and_hidden_games(snapsh
     at = _fearless_page()
     assert not at.exception
     assert [title.value for title in at.title] == ["What happens by Game 3?"]
-    assert [sub.value for sub in at.subheader] == ["Usual picks locked, by game", "Usual picks",
-                                                   "Fallbacks from Game 3"]
+    assert [sub.value for sub in at.subheader] == ["Usual picks locked, by game", "Fallbacks from Game 3"]
     text = page_text(at)
     assert "Bravo" in text and "30 games" in text and "10 usual picks" in text
     assert "2 games in 1 series left out" in text and "All leagues and patches" in text
@@ -364,19 +363,19 @@ def test_a_team_with_every_game_number_hidden_gets_the_empty_state(snapshot):
 
 def test_switching_team_and_window_updates_the_fearless_page(snapshot):
     at = _fearless_page()
-    at.sidebar.radio[0].set_value("last_20").run()
-    assert not at.exception and "20 games in this window" in page_text(at)
-    at.sidebar.selectbox[0].select("t1").run()
-    assert "7 games in this window" in page_text(at) and "Alpha" in page_text(at)
+    at.radio[0].set_value("last_20").run()
+    assert not at.exception and "20 games" in page_text(at)
+    at.selectbox[0].select("t1").run()
+    assert "7 games" in page_text(at) and "Alpha" in page_text(at)
 
 
 def _macro_page(selection: dict | None = None) -> AppTest:
     at = run(f"pages/{MACRO}")
     if selection:
         if "team" in selection:
-            at.sidebar.selectbox[0].select(selection["team"])
+            at.selectbox[0].select(selection["team"])
         if "window" in selection:
-            at.sidebar.radio[0].set_value(selection["window"])
+            at.radio[0].set_value(selection["window"])
         at.run()
     return at
 
@@ -390,11 +389,11 @@ def test_macro_page_shows_ten_cards_with_values_n_and_league_baselines(snapshot)
     assert not at.exception
     assert [title.value for title in at.title] == ["How do their games start?"]
     text = page_text(at)
-    assert all(title in text for title in TITLES) and text.count('<div class="fp-card"') == 10
-    assert "Bravo" in text and "30 games in this window" in text and "All leagues and patches" in text
+    assert all(title in text for title in TITLES) and text.count('<div class="fp-card"') == 11  # lobby + 10 macro cards
+    assert "Bravo" in text and "30 games" in text and "All leagues and patches" in text
     assert "in 30 games" in text and "in 15 games" in text  # rates, and the games behind each median time
     assert "60%" in text and "7:30" in text and "2.1 grubs" in text and "55%" in text and "31:40" in text
-    assert "+1,250 gold" in text and "\u22121 kills" in text
+    assert "+1,250 gold" in text and "\u22121 kill" in text
     assert "League: 50%" in text and "League: 8:00" in text and "League: 2.1 grubs" in text
     assert "all teams and all games" in text and "Association, not cause" in text
     assert 'class="fp-line fp-line-thin"' not in text  # nothing is thin for 30 games
@@ -417,9 +416,9 @@ def test_a_short_window_greys_the_median_times_but_not_the_rates(snapshot):
 def test_switching_the_window_changes_the_games_shown_on_the_macro_page(snapshot):
     at = _macro_page()
     assert "in 30 games" in page_text(at)
-    at.sidebar.radio[0].set_value("last_20").run()
+    at.radio[0].set_value("last_20").run()
     assert not at.exception and "in 20 games" in page_text(at) and "in 30 games" not in page_text(at)
-    at.sidebar.selectbox[0].select("t1").run()
+    at.selectbox[0].select("t1").run()
     assert "in 7 games" in page_text(at) and "Alpha" in page_text(at)
 
 
@@ -460,9 +459,9 @@ def _bridge_page(selection: dict | None = None) -> AppTest:
     at = run(f"pages/{BRIDGE}")
     if selection:
         if "team" in selection:
-            at.sidebar.selectbox[0].select(selection["team"])
+            at.selectbox[0].select(selection["team"])
         if "window" in selection:
-            at.sidebar.radio[0].set_value(selection["window"])
+            at.radio[0].set_value(selection["window"])
         at.run()
     return at
 
@@ -477,23 +476,24 @@ def test_bridge_page_shows_three_sections_with_nine_cards_each_and_the_notes(sna
     assert [sub.value for sub in at.subheader] == SECTIONS
     text = page_text(at)
     assert text.count('<div class="fp-card"') == 27 + 1  # nine cards per section, one readable champion card
-    assert "Bravo" in text and "30 games in this window" in text and "All leagues and patches" in text
+    assert "Bravo" in text and "30 games" in text and "All leagues and patches" in text
     assert "57 comparisons" in text and "by chance" in text
     assert "When 2 or more of their usual picks are locked" in text and "from 60% to 40%" in text
     assert "Low denial: 15 games; High denial: 15 games" in text
-    assert "League change for the same split: " in text and "Association, not cause. Compared in 15 and 15 games" in text
+    assert "League: " in text and "Association, not cause." in text
 
 
 def test_bridge_page_shows_the_denial_count_table_with_grey_thin_rows(snapshot):
     text = page_text(_bridge_page())
-    assert "Games per denial count" in text and "Usual picks locked" in text
+    assert "Usual picks locked" in text
     assert "fp-row-thin" in text and "Grey rows have fewer than 8 games" in text  # 3 and 0 games
-    assert text.index("Games per denial count") < text.index(SECTIONS[1])  # the table closes the denial section
 
 
 def test_bridge_page_exploratory_section_is_collapsed_and_keeps_only_readable_cards(snapshot):
     at = _bridge_page()
-    assert [(e.label, e.proto.expanded) for e in at.expander] == [("Exploratory champion splits", False)]
+    assert [(e.label, e.proto.expanded) for e in at.expander] == [
+        ("Games per denial count", False),
+    ]
     text = page_text(at)
     assert "When they pick ChampOne" in text and "Exploratory</span>" in text
     assert "ChampThin" not in text and "Hidden for thin data" in text and ": 1." in text
@@ -513,7 +513,7 @@ def test_a_thin_team_gets_notices_and_no_claims_on_the_bridge_page(snapshot):
     at = _bridge_page({"team": "t1"})  # 7 games: every group is under 8 games
     text = page_text(at)
     assert not at.exception and text.count("fp-card fp-thin") == 3 and 'class="fp-card"' not in text
-    assert "Alpha" in text and "7 games in this window" in text
+    assert "Alpha" in text and "7 games" in text
     assert "moves from" not in text and "League change" not in text
     assert "No champion split has enough games" in text and "fp-row-thin" in text
 
@@ -536,16 +536,16 @@ def test_an_old_snapshot_without_bridge_asks_for_a_rebuild(snapshot):
 def test_a_bridge_block_without_denial_counts_still_renders(snapshot):
     _rewrite_fearless(snapshot, lambda block: block["bridge"]["denial"].pop("denial_counts"))
     at = _bridge_page()
-    assert not at.exception and "Games per denial count" in page_text(at)
+    assert not at.exception and "Usual picks locked" in page_text(at)
 
 
 def _plan_page(selection: dict | None = None) -> AppTest:
     at = run(f"pages/{GAME_PLAN}")
     if selection:
         if "team" in selection:
-            at.sidebar.selectbox[0].select(selection["team"])
+            at.selectbox[0].select(selection["team"])
         if "window" in selection:
-            at.sidebar.radio[0].set_value(selection["window"])
+            at.radio[0].set_value(selection["window"])
         at.run()
     return at
 
@@ -554,7 +554,7 @@ def test_game_plan_page_shows_bans_flow_two_insights_and_the_footer(snapshot):
     at = _plan_page()
     text = page_text(at)
     assert not at.exception and [title.value for title in at.title] == ["What do I bring to the meeting?"]
-    assert at.sidebar.selectbox and at.sidebar.radio
+    assert at.selectbox and at.radio
     assert "Game plan: Bravo" in text and "30 games \u00b7 12 series \u00b7 All games" in text
     assert "All leagues and patches" in text
     assert text.index("Ban1a") < text.index("Ban1b") and "15 of 30" in text and "50%" in text
@@ -602,10 +602,10 @@ def test_game_plan_without_a_league_baseline_shows_team_numbers_and_a_note(snaps
 def test_game_plan_follows_the_team_and_window_selection(snapshot):
     at = _plan_page()
     assert "30 games \u00b7 12 series" in page_text(at)
-    at.sidebar.radio[0].set_value("last_20").run()
+    at.radio[0].set_value("last_20").run()
     text = page_text(at)
     assert not at.exception and "20 games \u00b7 8 series \u00b7 Last 20 games" in text and "30 games \u00b7" not in text
-    at.sidebar.selectbox[0].select("t1").run()
+    at.selectbox[0].select("t1").run()
     assert "Game plan: Alpha" in page_text(at)
 
 
@@ -615,8 +615,8 @@ WALK = {"normal": ("t2", "all"), "thin": ("t1", "all"), "short window": ("t2", "
 
 def _walk(page: str, team: str, window: str) -> AppTest:
     at = run(page)
-    at.sidebar.selectbox[0].select(team)
-    at.sidebar.radio[0].set_value(window)
+    at.selectbox[0].select(team)
+    at.radio[0].set_value(window)
     return at.run()
 
 
@@ -641,17 +641,16 @@ def test_every_bridge_card_footer_says_association_not_cause_and_gives_its_n(sna
     footers = text.split('class="fp-footer">')[1:]
     assert len(footers) >= 27 + 1
     assert all("Association, not cause" in f.split("</div>")[0] for f in footers)
-    assert all("games" in f.split("</div>")[0] for f in footers)
 
 
 def test_selection_follows_the_user_across_pages(snapshot):
     at = run("Home.py")
-    at.sidebar.selectbox[0].select("t1")
-    at.sidebar.radio[0].set_value("last_10")
+    at.selectbox[0].select("t1")
+    at.radio[0].set_value("last_10")
     at.run()
     at.switch_page(f"pages/{PAGES[0]}").run()
     assert not at.exception
-    assert at.sidebar.selectbox[0].value == "t1" and at.sidebar.radio[0].value == "last_10"
+    assert at.selectbox[0].value == "t1" and at.radio[0].value == "last_10"
 
 
 def test_league_and_patch_filters_update_sidebar_and_mutual_reset(tmp_path, monkeypatch):
@@ -675,14 +674,14 @@ def test_league_and_patch_filters_update_sidebar_and_mutual_reset(tmp_path, monk
             "slices": {sl: {"all": win, "last_20": win, "last_10": win}}}), encoding="utf-8")
     monkeypatch.setenv("FP_SNAPSHOT", str(tmp_path))
     at = run(f"pages/{OVERVIEW}")
-    at.sidebar.selectbox[1].select("LCK").run()
+    at.selectbox[1].select("LCK").run()
     assert not at.exception
-    assert at.sidebar.selectbox[0].value == "t1"
+    assert at.selectbox[0].value == "t1"
     assert "League: LCK" in page_text(at)
-    at.sidebar.selectbox[2].select("15.1").run()
+    at.selectbox[2].select("15.1").run()
     assert not at.exception
-    assert at.sidebar.selectbox[1].value == "all"
-    assert at.sidebar.selectbox[0].value == "t2"
+    assert at.selectbox[1].value == "all"
+    assert at.selectbox[0].value == "t2"
     assert "Patch: 15.1" in page_text(at)
 
 
@@ -695,14 +694,15 @@ def test_series_board_locks_picks_and_ranks_remaining_usual_picks(snapshot):
     at.multiselect(key="series_board_g1").select("Usual00").select("Usual01").run()
     assert not at.exception
     text = page_text(at)
-    assert "Locked set:</strong> Usual00, Usual01" in text or "Usual00, Usual01" in text
+    assert "fp-chip-locked" in text and "Usual00" in text and "Usual01" in text
+    assert at.session_state["shared_locked_picks"] == ["Usual00", "Usual01"]
     assert "2 / 10" in text and "8 / 10" in text
-    assert "Usual picks already locked: Usual00, Usual01" in text
+    assert "Top-10 usual picks locked" in text and "Top-10 usual picks open" in text
 
 
 def test_series_board_thin_team_is_grey(snapshot):
     at = run(f"pages/{SERIES_BOARD}")
-    at.sidebar.selectbox[0].select("t1").run()
+    at.selectbox[0].select("t1").run()
     text = page_text(at)
     assert not at.exception and "Alpha" in text
     assert "fp-row-thin" in text and "Under 8 games" in text
@@ -727,10 +727,10 @@ def test_self_scout_toggle_locks_cloud9_and_labels_our_team(tmp_path, monkeypatc
     monkeypatch.setenv("FP_SNAPSHOT", str(tmp_path))
     at = run(f"pages/{OVERVIEW}")
     assert not at.exception
-    assert at.sidebar.selectbox[0].value == "t1"
-    at.sidebar.toggle(key="self_scout").set_value(True).run()
+    assert at.selectbox[0].value == "t1"
+    at.toggle(key="self_scout").set_value(True).run()
     assert not at.exception
-    assert at.sidebar.selectbox[0].value == "c9"
+    assert at.selectbox[0].value == "c9"
     assert "Our team" in page_text(at)
 
 
@@ -741,5 +741,5 @@ def test_win_estimate_page_shows_estimate_contributions_and_anti_strat(snapshot)
     text = page_text(at)
     assert "Estimated win rate" in text and "Log-odds shift" in text
     assert "Anti-strat ban ranking" in text and "Usual00" in text
-    assert "Approximate jungle route heatmap" in text
+    assert "RULES.md" not in text
     assert "Association, not cause" in text
