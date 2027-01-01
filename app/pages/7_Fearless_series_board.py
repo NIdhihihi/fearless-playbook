@@ -34,9 +34,21 @@ if not usual_picks:
     empty_state(f"{name} has too few games in '{label}' to name usual picks. Pick a longer window in the top bar.")
     st.stop()
 
+def _reset_locks() -> None:
+    for g in PRIOR_GAMES:
+        st.session_state[f"series_board_g{g}"] = []
+    st.session_state["shared_locked_picks"] = []
+    st.session_state["anti_strat_locked"] = []
+
+
 options = champion_options(draft_block, fearless_block)
-st.caption("Select champions picked by either team in Games 1–4 (up to 10 per game). "
-           f"{d.filter_note(name, label, selection.league, selection.patch)}")
+c_cap, c_rst = st.columns([4, 1])
+with c_cap:
+    st.caption("Select champions picked by either team in Games 1–4 (up to 10 per game). "
+               f"{d.filter_note(name, label, selection.league, selection.patch)}")
+with c_rst:
+    has_any = any(st.session_state.get(f"series_board_g{g}") for g in PRIOR_GAMES)
+    st.button("Reset locks", on_click=_reset_locks, disabled=not has_any, use_container_width=True)
 
 picks_by_game: list[list[str]] = []
 for row_start in range(0, len(PRIOR_GAMES), 2):

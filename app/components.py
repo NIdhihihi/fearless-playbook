@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import html
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import streamlit as st
+from streamlit.errors import StreamlitPageNotFoundError
 
 import charts
 import display as d
@@ -142,8 +144,6 @@ def metric_card(value: float | None, unit: str, n: int, baseline: float | None =
 
 def _arc_gauge_svg(value: float, baseline: float | None = None) -> str:
     """Compact inline SVG ring gauge for a 0..1 rate with optional league baseline tick."""
-    import math
-
     pct = max(0.0, min(1.0, float(value)))
     r = 22.0
     circ = 2.0 * math.pi * r
@@ -530,8 +530,6 @@ def _render_nav(active_home: bool = False) -> None:
     `Overview` uses an explicit root `<a href="/">` link so it always navigates back to `/`
     from any subpage instead of Streamlit's empty-href quirk.
     """
-    from streamlit.errors import StreamlitPageNotFoundError
-
     st.sidebar.markdown('<div class="fp-dossier-group">Briefing</div>', unsafe_allow_html=True)
     active_cls = " fp-dossier-active" if active_home else ""
     st.sidebar.markdown(
