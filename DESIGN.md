@@ -17,12 +17,15 @@ screen in under a minute. Design for fast reading and trust.
 
 | # | Screen | Coach question | Primary view |
 |---|---|---|---|
-| 1 | Opponent setup | Who are we preparing for? | Team, league, patch, recent-games controls |
-| 2 | Draft tendencies | What do they repeat? | Ban and pick tables, per-player pools |
-| 3 | Fearless pool collapse | What happens by Game 3? | Line or step chart of pool shrinkage |
+| — | Overview (`Home`) | What is in this snapshot? | Hero, snapshot totals, coverage charts |
+| 1 | Opponent setup (`Dashboard`) | Who are we preparing for? | Matchup strip, heuristic win blend, top splits |
+| 2 | Draft tendencies | What do they repeat? | Ban and pick charts/tables, per-player pools |
+| 3 | Fearless pool collapse | What happens by Game 3? | Game 3 lock gauge, shrinkage chart, fallback picks |
 | 4 | Macro fingerprint | How do their games start? | Timing cards with league baseline |
 | 5 | The bridge | What changes when we deny X? | Condition versus outcome cards with label |
 | 6 | Game plan | What do I bring to the meeting? | One printable page |
+| 7 | Fearless series board (`D1`) | What's left in this series? | Games 1–4 lock picker, remaining pool, ban list |
+| 8 | Win estimate & anti-strat (`D4`) | What drives wins and bans? | Fixed-weight log-odds shift chart, anti-strat ranking |
 
 ## Visual style
 
@@ -31,7 +34,7 @@ screen in under a minute. Design for fast reading and trust.
   samples. Do not use team or Riot logos or assets.
 - Colour-blind-safe pairs only (blue and orange for two teams). Never rely on colour alone:
   add labels, markers or patterns.
-- Typeface: a clean sans (Inter, falling back to the system sans). Numbers use tabular figures.
+- Typeface: `Cinzel` (Georgia fallback) for display headings and titles; clean system sans for body text and labels. Numbers use tabular figures.
 - Spacing: generous; at most four metric cards per row; charts have titles, units and
   axis labels.
 - Configure the theme in `.streamlit/config.toml` and keep custom CSS in one file.

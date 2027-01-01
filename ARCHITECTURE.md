@@ -13,7 +13,7 @@ GRID feeds (.jsonl.zst, local)
    -> checks.py             [built]   week-1 data checks
    -> metrics / aggregate   [built] per team and window (all, last 20, last 10); draft, Fearless pool, macro and bridge metrics and stats.py (intervals, label)
    -> snapshot (aggregates) [built]   the only data file that is committed (see Snapshot below)
-   -> Streamlit app         [built]      skeleton, sidebar (team, self-scout toggle, league, patch, window), shared components, Opponent overview, Draft tendencies (with optional baseline line), Fearless pool collapse, Macro fingerprint, Bridge, Game plan (`plan_text.py` words the plan), Fearless series board, and Win estimate & anti-strat pages built; C8 polish complete; deployed on Streamlit Community Cloud; reads the snapshot
+   -> Streamlit app         [built]      skeleton, dossier sidebar navigation, top command bar (team, window, Filters popover with self-scout toggle, league, patch), shared components, Opponent overview, Draft tendencies (with optional baseline line), Fearless pool collapse, Macro fingerprint, Bridge, Game plan (`plan_text.py` words the plan), Fearless series board, and Win estimate & anti-strat pages built; C8 polish complete; deployed on Streamlit Community Cloud; reads the snapshot
 ```
 
 ## Stack

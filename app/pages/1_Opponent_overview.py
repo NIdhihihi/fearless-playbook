@@ -30,11 +30,11 @@ try:
     block = loader.window_block(data, selection.window, selection.slice_key)
     counts = loader.window_counts(data, selection.window, selection.slice_key)
 except loader.SnapshotError as error:
-    empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
+    empty_state(f"{error}. Pick another window in the top bar or rebuild the snapshot.")
     st.stop()
 
 if counts["n_games"] == 0:
-    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the sidebar.")
+    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the top bar.")
     st.stop()
 
 eyebrow = "Our team · Self-scout" if selection.is_self_scout else "Scouting lobby"
@@ -81,7 +81,7 @@ with left:
     if not est["thin"] and not thin_team:
         st.plotly_chart(charts.win_donut_figure(est["probability"], est["n_min_feature"], team_name=name),
                         use_container_width=True, config={"displayModeBar": False})
-        st.caption("7-metric log-odds blend vs league avg (see Win Estimate & Bans).")
+        st.caption("Heuristic 7-metric blend (fixed weights, see Win Estimate & Bans).")
     else:
         _html(f'<div class="fp-card fp-thin"><div class="fp-eyebrow">Heuristic Win Estimate</div>'
               f'<div class="fp-caption">{_e(d.thin_note() if thin_team else "Not enough macro data for an estimate.")}</div></div>')

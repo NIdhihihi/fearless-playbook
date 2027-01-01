@@ -11,10 +11,10 @@ label = WINDOW_LABELS[selection.window]
 try:
     draft = loader.window_block(data, selection.window, selection.slice_key)["draft"]
 except loader.SnapshotError as error:
-    empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
+    empty_state(f"{error}. Pick another window in the top bar or rebuild the snapshot.")
     st.stop()
 if draft and draft.get("n_games") == 0:
-    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the sidebar.")
+    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the top bar.")
     st.stop()
 if not d.has_draft_tables(draft):
     empty_state("This snapshot has no draft tables. Rebuild it with: python -m fearless_playbook.snapshot")

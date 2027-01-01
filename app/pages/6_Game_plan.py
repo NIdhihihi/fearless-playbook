@@ -13,10 +13,10 @@ try:
     block = loader.window_block(data, selection.window, selection.slice_key)
     counts = loader.window_counts(data, selection.window, selection.slice_key)
 except loader.SnapshotError as error:
-    empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
+    empty_state(f"{error}. Pick another window in the top bar or rebuild the snapshot.")
     st.stop()
 if counts["n_games"] == 0:
-    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the sidebar.")
+    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the top bar.")
     st.stop()
 if not (d.has_draft_tables(block.get("draft")) and d.has_macro(block.get("macro"))
         and d.has_bridge(block.get("bridge"))):

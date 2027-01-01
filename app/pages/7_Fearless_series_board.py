@@ -19,11 +19,11 @@ try:
     fearless_block = window.get("fearless")
     draft_block = window.get("draft")
 except loader.SnapshotError as error:
-    empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
+    empty_state(f"{error}. Pick another window in the top bar or rebuild the snapshot.")
     st.stop()
 
 if fearless_block and fearless_block.get("n_games") == 0:
-    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the sidebar.")
+    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the top bar.")
     st.stop()
 if not d.has_fearless(fearless_block):
     empty_state("This snapshot has no Fearless data. Rebuild it with: python -m fearless_playbook.snapshot")
@@ -31,7 +31,7 @@ if not d.has_fearless(fearless_block):
 
 usual_picks = fearless_block.get("usual_picks") or []
 if not usual_picks:
-    empty_state(f"{name} has too few games in '{label}' to name usual picks. Pick a longer window in the sidebar.")
+    empty_state(f"{name} has too few games in '{label}' to name usual picks. Pick a longer window in the top bar.")
     st.stop()
 
 options = champion_options(draft_block, fearless_block)
@@ -97,6 +97,8 @@ if not board["locked"]:
     st.caption("No champions locked yet — Game 1 state, all top-10 usual picks open.")
 
 st.subheader("Suggested bans (unlocked usual picks)")
+st.caption("Ranked by overall pick rate among unlocked usual picks "
+           "(for pick + first-pick weighting, see Win Estimate & Bans).")
 if not board["suggested_bans"]:
     empty_state("All of this team's usual picks are already locked. Clear a game pick above to see suggestions.")
 else:

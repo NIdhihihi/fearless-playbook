@@ -18,11 +18,11 @@ try:
     draft_block = window.get("draft")
     fearless_block = window.get("fearless")
 except loader.SnapshotError as error:
-    empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
+    empty_state(f"{error}. Pick another window in the top bar or rebuild the snapshot.")
     st.stop()
 
 if draft_block and draft_block.get("n_games") == 0:
-    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the sidebar.")
+    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the top bar.")
     st.stop()
 
 league_macro = (league(selection.slice_key) or {}).get("macro")
@@ -68,7 +68,8 @@ else:
         st.caption("Excluded features: " + notes)
 
 st.subheader("Anti-strat ban ranking")
-st.caption(f"Score = pick rate + {FIRST_PICK_WEIGHT:.1f} × first-pick share.")
+st.caption(f"Weights first-pick priority higher than Series Board: "
+           f"score = pick rate + {FIRST_PICK_WEIGHT:.1f} × first-pick share.")
 usual_picks = (fearless_block or {}).get("usual_picks") or []
 first_picks = (draft_block or {}).get("first_picks") or []
 if not usual_picks:

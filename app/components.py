@@ -222,7 +222,7 @@ def draft_table(rows: list[dict], title: str, help_text: str | None = None,
     if help_text:
         st.caption(help_text)
     if not rows:
-        empty_state(f"No {title.lower()} in this window. Pick another window in the sidebar.")
+        empty_state(f"No {title.lower()} in this window. Pick another window in the top bar.")
         return
     st.plotly_chart(charts.bar_figure(rows, title, baseline_rate=baseline_rate), use_container_width=True,
                     config={"displayModeBar": False})
@@ -287,7 +287,7 @@ def player_pool_table(players: list[dict] | None) -> None:
         return
     rows = d.player_rows(players)
     if not rows:
-        empty_state("No player pools in this window. Pick another window in the sidebar.")
+        empty_state("No player pools in this window. Pick another window in the top bar.")
         return
     missing_names = any(row["name"] == d.NO_NAME for row in rows)
     if missing_names:
@@ -633,6 +633,8 @@ def render_sidebar(active_home: bool = False) -> Selection | None:
                                            key=LEAGUE_KEY, on_change=_on_league_change)
             selected_patch = st.selectbox("Patch", list(patch_labels), format_func=patch_labels.get,
                                           key=PATCH_KEY, on_change=_on_patch_change)
+            st.caption("Recent-game windows (Last 20 / 10) apply only when League and Patch are set to All; "
+                       "league/patch slices store All games to keep the snapshot compact.")
             st.caption(f"Snapshot built {data.get('built_on', 'unknown')}.")
 
     st.markdown('<div class="fp-topbar-sep"></div>', unsafe_allow_html=True)

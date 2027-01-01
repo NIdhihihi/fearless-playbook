@@ -58,5 +58,5 @@ Non-goals: chatbot, live API, black-box models, any claim of Cloud9 adoption.
 
 - Frontend: Streamlit with Plotly (Python only, PyCharm).
 - Hosted demo: aggregate-only; must stay live and free through Feb 3, 2027.
-- Win estimate: out of the MVP.
+- Win estimate: out of the MVP (later added as an optional, transparent heuristic log-odds D4 view with fixed weights — never fitted or black-box).
 - Name: Fearless Playbook.

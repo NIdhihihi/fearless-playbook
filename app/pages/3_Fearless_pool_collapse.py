@@ -12,10 +12,10 @@ label = WINDOW_LABELS[selection.window]
 try:
     block = loader.window_block(data, selection.window, selection.slice_key)["fearless"]
 except loader.SnapshotError as error:
-    empty_state(f"{error}. Pick another window in the sidebar or rebuild the snapshot.")
+    empty_state(f"{error}. Pick another window in the top bar or rebuild the snapshot.")
     st.stop()
 if block and block.get("n_games") == 0:
-    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the sidebar.")
+    empty_state(f"{name} has no games in the window '{label}'. Pick another team or window in the top bar.")
     st.stop()
 if not d.has_fearless(block):
     empty_state("This snapshot has no Fearless data. Rebuild it with: python -m fearless_playbook.snapshot")
@@ -23,11 +23,11 @@ if not d.has_fearless(block):
 points = d.collapse_points(block["by_game"])
 if not block["usual_picks"]:
     empty_state(f"{name} has too few games in '{label}' to name usual picks, so nothing is measured. "
-                "Pick a longer window in the sidebar.")
+                "Pick a longer window in the top bar.")
     st.stop()
 if all(point["hidden"] for point in points):
     empty_state(f"No game number was reached by enough series in '{label}'. {d.hidden_note()} "
-                "Pick a longer window in the sidebar.")
+                "Pick a longer window in the top bar.")
     st.stop()
 
 g3 = next((p for p in points if p["game_number"] == 3), None)

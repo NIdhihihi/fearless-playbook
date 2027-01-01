@@ -45,7 +45,7 @@ Submit by **Jan 10**; the official deadline is Jan 12, 11:00am PST (12:30am IST 
 ## Week 5 (Jan 5 to 11): submit. Gate: submitted by Jan 10
 
 - [ ] Feature freeze Jan 5
-- [x] README, methodology and tooling write-ups, optional bonus case study
+- [x] README, methodology and tooling write-ups (bonus case study skipped)
 - [ ] Demo video (3 minutes max, public on YouTube)
 - [ ] Run `scripts/check_no_data.sh`, complete the Devpost form, submit
 - [ ] Jan 11 and 12: buffer only
