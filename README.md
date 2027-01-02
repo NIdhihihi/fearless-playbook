@@ -4,7 +4,7 @@ An opponent playbook for League of Legends coaches. It connects **what a team dr
 
 Built for the Cloud9 x JetBrains "Sky's The Limit" hackathon 2026, Category 2 (Macro Scouting and Draft Management). Solo project.
 
-- **Live demo:** [https://fearless-playbook-agccigvjrktmregwdi3eux.streamlit.app/](https://fearless-playbook-agccigvjrktmregwdi3eux.streamlit.app/)
+- **Live demo:** [https://fearless-playbook.streamlit.app/](https://fearless-playbook.streamlit.app/)
 - **Snapshot:** 44 teams, 1,697 cleaned games across 728 series (`snapshot/`, 11.50 MB aggregate-only JSON)
 - **Status:** MVP, CI, deploy, data-safety audit (`E4`), and optional features (`D1`–`D4`, excluding the jungle heatmap) are complete. Remaining submission steps are tracked in `BACKLOG.md` and `TASKS.md` (outside testing and demo video).
 
