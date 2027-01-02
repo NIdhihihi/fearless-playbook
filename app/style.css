@@ -118,8 +118,8 @@ h1 {
   justify-content: center !important;
   height: 100% !important;
   white-space: nowrap !important;
-  background: transparent !important;
-  border: 1px solid transparent !important;
+  background: rgba(217, 178, 95, 0.045) !important;
+  border: 1px solid rgba(217, 178, 95, 0.24) !important;
   border-radius: 2px !important;
   padding: 0 0.45rem !important;
   margin: 0 !important;
@@ -747,7 +747,6 @@ h1 {
   line-height: 1.2;
   margin: 0.3rem 0 0.55rem 0;
 }
-.fp-hero-accent { color: #E8873A; }
 .hx-core-wrap {
   width: 150px;
   height: 150px;

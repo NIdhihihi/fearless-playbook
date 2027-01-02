@@ -647,7 +647,8 @@ def start_page(title: str, subtitle: str | None = None, active_home: bool = Fals
 
     The title is the coach question of the screen; the caption names the selected team and window.
     """
-    st.set_page_config(page_title=f"{title} | Fearless Playbook", layout="wide",
+    page_title = "Fearless Playbook" if active_home else f"{title} | Fearless Playbook"
+    st.set_page_config(page_title=page_title, layout="wide",
                        initial_sidebar_state="expanded")
     inject_css()
     selection = render_sidebar(active_home=active_home)
